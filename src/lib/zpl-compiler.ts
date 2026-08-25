@@ -62,6 +62,30 @@ export class ZplCompiler {
   }
 
   /**
+   * Compiles an entire array of dataset records into a continuous multi-label ZPL stream
+   */
+  public static compileBatch(
+    template: LabelTemplate,
+    rows: any[],
+    serializer?: any,
+    options: { quantityPerRow?: number } = {}
+  ): string {
+    const qty = options.quantityPerRow ?? 1;
+    const batchZpl: string[] = [];
+
+    // Import interpolator dynamically or use helper
+    const { DataInterpolator } = require('./data-interpolator');
+
+    rows.forEach((row, idx) => {
+      const interpolated = DataInterpolator.interpolateTemplate(template, row, idx, serializer);
+      const labelZpl = this.compile(interpolated, { quantity: qty });
+      batchZpl.push(labelZpl);
+    });
+
+    return batchZpl.join('\n\n');
+  }
+
+  /**
    * Compiles individual CanvasElement into ZPL
    */
   private static compileElement(elem: CanvasElement, template: LabelTemplate): string {

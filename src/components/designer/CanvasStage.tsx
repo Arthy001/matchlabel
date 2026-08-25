@@ -2,6 +2,8 @@
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
+import { useDataStore } from '@/store/data-store';
+import { DataInterpolator } from '@/lib/data-interpolator';
 import { CanvasElement, TextElement, BarcodeElement, ShapeElement } from '@/types/label';
 
 const SCREEN_PIXELS_PER_MM = 3.7795; // 96 DPI standard scale
@@ -19,6 +21,10 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
     deleteElement,
     zoom,
   } = useDesignerStore();
+
+  const { datasets, activeDatasetId, previewRowIndex, serializer } = useDataStore();
+  const activeDataset = datasets.find((d) => d.id === activeDatasetId);
+  const activeRow = activeDataset?.rows[previewRowIndex];
 
   const containerRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
@@ -350,7 +356,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
                           letterSpacing: '-0.01em',
                         }}
                       >
-                        {(elem as TextElement).text}
+                        {DataInterpolator.interpolate((elem as TextElement).text, activeRow, previewRowIndex, serializer)}
                       </div>
                     )}
 
@@ -373,7 +379,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
                             className="font-mono tracking-widest text-black mt-0.5 leading-none"
                             style={{ fontSize: `${9 * zoom}px` }}
                           >
-                            {(elem as BarcodeElement).data}
+                            {DataInterpolator.interpolate((elem as BarcodeElement).data, activeRow, previewRowIndex, serializer)}
                           </span>
                         )}
                       </div>
