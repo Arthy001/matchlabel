@@ -272,6 +272,16 @@ export const DesktopMenuBar: React.FC = () => {
             Data
           </button>
           <button
+            onClick={() => setActiveTab('station')}
+            className={`flex items-center space-x-1 px-2.5 py-0.5 rounded text-[11px] font-bold transition-all ${
+              activeTab === 'station'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'text-emerald-400 hover:text-emerald-300 hover:bg-[#27272A]'
+            }`}
+          >
+            <span>Touch Station</span>
+          </button>
+          <button
             onClick={() => setActiveTab('settings')}
             className={`px-2.5 py-0.5 rounded text-[11px] font-medium transition-all ${
               activeTab === 'settings'

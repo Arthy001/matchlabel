@@ -11,6 +11,7 @@ import { RfidTab } from '@/components/designer/RfidTab';
 import { DataTab } from '@/components/designer/DataTab';
 import { SettingsTab } from '@/components/designer/SettingsTab';
 import { GuideTab } from '@/components/designer/GuideTab';
+import { PrintStationTab } from '@/components/designer/PrintStationTab';
 
 export default function MatchLabelApp() {
   const { activeTab } = useDesignerStore();
@@ -35,6 +36,8 @@ export default function MatchLabelApp() {
             <RightPropertyPanel />
           </>
         )}
+
+        {activeTab === 'station' && <PrintStationTab />}
 
         {activeTab === 'rfid' && <RfidTab />}
 

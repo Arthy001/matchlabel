@@ -126,14 +126,14 @@ interface DesignerState {
   zoom: number;
   history: LabelTemplate[];
   historyIndex: number;
-  activeTab: 'designer' | 'rfid' | 'data' | 'settings' | 'guide';
+  activeTab: 'designer' | 'rfid' | 'data' | 'station' | 'settings' | 'guide';
 
   // Actions
   setTemplate: (template: LabelTemplate) => void;
   updateTemplateMetadata: (partial: Partial<LabelTemplate>) => void;
   setSelectedElementId: (id: string | null) => void;
   setZoom: (zoom: number) => void;
-  setActiveTab: (tab: 'designer' | 'rfid' | 'data' | 'settings' | 'guide') => void;
+  setActiveTab: (tab: 'designer' | 'rfid' | 'data' | 'station' | 'settings' | 'guide') => void;
 
   // Element Actions
   addElement: (type: ElementType) => void;
