@@ -25,6 +25,8 @@ import {
   RotateCw,
   Plus,
   Minus as MinusIcon,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { ZplPreviewModal } from './ZplPreviewModal';
 
@@ -38,6 +40,10 @@ export const RibbonToolbar: React.FC = () => {
     duplicateElement,
     bringForward,
     sendBackward,
+    history,
+    historyIndex,
+    undo,
+    redo,
   } = useDesignerStore();
 
   const [isZplModalOpen, setIsZplModalOpen] = useState(false);
@@ -48,20 +54,41 @@ export const RibbonToolbar: React.FC = () => {
   return (
     <>
       <div className="h-10 bg-[#1C1C20] border-b border-[#27272A] flex items-center justify-between px-3 text-xs text-[#D4D4D8] select-none shrink-0 z-20 font-sans">
-        {/* Left Section: Insert Quick Tools */}
-        <div className="flex items-center space-x-1 border-r border-[#27272A] pr-2 mr-2">
-          <span className="text-[10px] uppercase font-mono text-[#71717A] mr-1 hidden sm:inline">
-            Insert:
-          </span>
+        {/* Left Section: Undo / Redo and Insert Tools */}
+        <div className="flex items-center space-x-1">
+          {/* Undo / Redo */}
+          <div className="flex items-center space-x-0.5 border-r border-[#27272A] pr-2 mr-2">
+            <button
+              onClick={undo}
+              disabled={historyIndex <= 0}
+              title="Undo (Ctrl+Z)"
+              className="p-1.5 hover:bg-[#27272A] text-[#A1A1AA] hover:text-white rounded disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={redo}
+              disabled={historyIndex >= history.length - 1}
+              title="Redo (Ctrl+Y / Ctrl+Shift+Z)"
+              className="p-1.5 hover:bg-[#27272A] text-[#A1A1AA] hover:text-white rounded disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-          <button
-            onClick={() => addElement('text')}
-            title="Insert Text Field"
-            className="flex items-center space-x-1 px-2 py-1 bg-[#27272A]/70 hover:bg-[#3F3F46] hover:text-white rounded text-[11px] font-medium transition-colors"
-          >
-            <Type className="w-3.5 h-3.5 text-blue-400" />
-            <span>Text</span>
-          </button>
+          <div className="flex items-center space-x-1 border-r border-[#27272A] pr-2 mr-2">
+            <span className="text-[10px] uppercase font-mono text-[#71717A] mr-1 hidden sm:inline">
+              Insert:
+            </span>
+
+            <button
+              onClick={() => addElement('text')}
+              title="Insert Text Field"
+              className="flex items-center space-x-1 px-2 py-1 bg-[#27272A]/70 hover:bg-[#3F3F46] hover:text-white rounded text-[11px] font-medium transition-colors"
+            >
+              <Type className="w-3.5 h-3.5 text-blue-400" />
+              <span>Text</span>
+            </button>
 
           <button
             onClick={() => addElement('barcode')}
@@ -104,6 +131,7 @@ export const RibbonToolbar: React.FC = () => {
           >
             <Minus className="w-3.5 h-3.5 text-cyan-400" />
           </button>
+        </div>
         </div>
 
         {/* Center: Selected Element Formatting Controls */}

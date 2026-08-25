@@ -137,7 +137,8 @@ interface DesignerState {
 
   // Element Actions
   addElement: (type: ElementType) => void;
-  updateElement: (id: string, partial: Partial<CanvasElement>) => void;
+  updateElement: (id: string, partial: Partial<CanvasElement>, saveHistory?: boolean) => void;
+  commitHistory: () => void;
   deleteElement: (id: string) => void;
   duplicateElement: (id: string) => void;
   bringForward: (id: string) => void;
@@ -295,19 +296,31 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
     });
   },
 
-  updateElement: (id, partial) => {
+  updateElement: (id, partial, saveHistory = true) => {
     const { template, history, historyIndex } = get();
     const updatedElements = template.elements.map((el) =>
       el.id === id ? ({ ...el, ...partial } as CanvasElement) : el
     );
     const updatedTemplate = { ...template, elements: updatedElements, updatedAt: new Date().toISOString() };
 
-    // Update state & push history
-    const newHistory = history.slice(0, historyIndex + 1);
-    newHistory.push(updatedTemplate);
+    if (saveHistory) {
+      const newHistory = history.slice(0, historyIndex + 1);
+      newHistory.push(updatedTemplate);
+      set({
+        template: updatedTemplate,
+        history: newHistory,
+        historyIndex: newHistory.length - 1,
+      });
+    } else {
+      set({ template: updatedTemplate });
+    }
+  },
 
+  commitHistory: () => {
+    const { template, history, historyIndex } = get();
+    const newHistory = history.slice(0, historyIndex + 1);
+    newHistory.push(template);
     set({
-      template: updatedTemplate,
       history: newHistory,
       historyIndex: newHistory.length - 1,
     });

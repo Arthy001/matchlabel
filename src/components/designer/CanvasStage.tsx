@@ -20,6 +20,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
     updateElement,
     deleteElement,
     zoom,
+    undo,
+    redo,
+    commitHistory,
   } = useDesignerStore();
 
   const { datasets, activeDatasetId, previewRowIndex, serializer } = useDataStore();
@@ -49,9 +52,30 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
   const canvasWidthPx = template.width * SCREEN_PIXELS_PER_MM * zoom;
   const canvasHeightPx = template.height * SCREEN_PIXELS_PER_MM * zoom;
 
-  // Keyboard navigation (Nudge with Arrow keys)
+  // Keyboard navigation & Shortcuts (Ctrl+Z Undo, Ctrl+Y Redo, Arrow Keys)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Handle Global Undo (Ctrl+Z / Cmd+Z)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        if (!['input', 'textarea'].includes((e.target as HTMLElement)?.tagName?.toLowerCase())) {
+          e.preventDefault();
+          undo();
+          return;
+        }
+      }
+
+      // Handle Global Redo (Ctrl+Y or Ctrl+Shift+Z)
+      if (
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')
+      ) {
+        if (!['input', 'textarea'].includes((e.target as HTMLElement)?.tagName?.toLowerCase())) {
+          e.preventDefault();
+          redo();
+          return;
+        }
+      }
+
       if (!selectedElementId) return;
       if (['input', 'textarea', 'select'].includes((e.target as HTMLElement)?.tagName?.toLowerCase())) {
         return;
@@ -82,7 +106,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedElementId, template, updateElement, deleteElement]);
+  }, [selectedElementId, template, updateElement, deleteElement, undo, redo]);
 
   // Handle Drag Move
   const handleElementMouseDown = (e: React.MouseEvent, elem: CanvasElement) => {
@@ -134,7 +158,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
         const newX = Math.max(0, Math.min(template.width - 1, Math.round((dragStart.elemX + deltaX) * 10) / 10));
         const newY = Math.max(0, Math.min(template.height - 1, Math.round((dragStart.elemY + deltaY) * 10) / 10));
 
-        updateElement(draggingId, { x: newX, y: newY });
+        updateElement(draggingId, { x: newX, y: newY }, false);
         return;
       }
 
@@ -170,13 +194,16 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
           y: Math.round(newY * 10) / 10,
           width: Math.round(newW * 10) / 10,
           height: Math.round(newH * 10) / 10,
-        });
+        }, false);
       }
     },
     [draggingId, dragStart, resizingHandle, resizeStart, selectedElementId, zoom, template, updateElement, onCursorMove]
   );
 
   const handleMouseUp = () => {
+    if (draggingId || resizingHandle) {
+      commitHistory();
+    }
     setDraggingId(null);
     setDragStart(null);
     setResizingHandle(null);
