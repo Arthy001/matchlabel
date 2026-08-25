@@ -27,8 +27,11 @@ import {
   Minus as MinusIcon,
   Undo2,
   Redo2,
+  Flame,
 } from 'lucide-react';
 import { ZplPreviewModal } from './ZplPreviewModal';
+import { GS1WizardModal } from './GS1WizardModal';
+import { PrintheadCalibrateModal } from './PrintheadCalibrateModal';
 
 export const RibbonToolbar: React.FC = () => {
   const {
@@ -40,6 +43,8 @@ export const RibbonToolbar: React.FC = () => {
     duplicateElement,
     bringForward,
     sendBackward,
+    alignElement,
+    centerOnCanvas,
     history,
     historyIndex,
     undo,
@@ -47,6 +52,8 @@ export const RibbonToolbar: React.FC = () => {
   } = useDesignerStore();
 
   const [isZplModalOpen, setIsZplModalOpen] = useState(false);
+  const [isGs1ModalOpen, setIsGs1ModalOpen] = useState(false);
+  const [isCalibrateModalOpen, setIsCalibrateModalOpen] = useState(false);
   const selectedElem = template.elements.find((el) => el.id === selectedElementId);
   const isText = selectedElem?.type === 'text';
   const textElem = isText ? (selectedElem as TextElement) : null;
@@ -216,6 +223,54 @@ export const RibbonToolbar: React.FC = () => {
 
               <div className="h-4 w-[1px] bg-[#27272A] mx-1" />
 
+              {/* Element Alignment Tools */}
+              <div className="flex items-center space-x-0.5 bg-[#121214] p-0.5 rounded border border-[#27272A]">
+                <button
+                  onClick={() => alignElement(selectedElem.id, 'left')}
+                  title="Align to Left Edge"
+                  className="p-1 text-[#71717A] hover:text-white hover:bg-[#27272A] rounded"
+                >
+                  <AlignLeft className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => centerOnCanvas(selectedElem.id, 'horizontal')}
+                  title="Center Horizontally on Canvas"
+                  className="p-1 text-[#71717A] hover:text-white hover:bg-[#27272A] rounded"
+                >
+                  <AlignCenter className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => alignElement(selectedElem.id, 'right')}
+                  title="Align to Right Edge"
+                  className="p-1 text-[#71717A] hover:text-white hover:bg-[#27272A] rounded"
+                >
+                  <AlignRight className="w-3 h-3" />
+                </button>
+                <button
+                  onClick={() => alignElement(selectedElem.id, 'top')}
+                  title="Align to Top"
+                  className="p-1 text-[#71717A] hover:text-white hover:bg-[#27272A] rounded text-[10px] font-mono"
+                >
+                  ▲
+                </button>
+                <button
+                  onClick={() => centerOnCanvas(selectedElem.id, 'vertical')}
+                  title="Center Vertically on Canvas"
+                  className="p-1 text-[#71717A] hover:text-white hover:bg-[#27272A] rounded text-[10px] font-mono"
+                >
+                  ◆
+                </button>
+                <button
+                  onClick={() => alignElement(selectedElem.id, 'bottom')}
+                  title="Align to Bottom"
+                  className="p-1 text-[#71717A] hover:text-white hover:bg-[#27272A] rounded text-[10px] font-mono"
+                >
+                  ▼
+                </button>
+              </div>
+
+              <div className="h-4 w-[1px] bg-[#27272A] mx-1" />
+
               {/* Rotation */}
               <button
                 onClick={() =>
@@ -267,14 +322,32 @@ export const RibbonToolbar: React.FC = () => {
           )}
         </div>
 
-        {/* Right Section: Output & Print Trigger */}
+        {/* Right Section: GS1 Wizard & Print Trigger */}
         <div className="flex items-center space-x-2 border-l border-[#27272A] pl-2 ml-2">
+          <button
+            onClick={() => setIsGs1ModalOpen(true)}
+            title="GS1-128 Application Identifier Wizard"
+            className="flex items-center space-x-1 px-2 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded text-[11px] font-medium transition-colors"
+          >
+            <Barcode className="w-3.5 h-3.5" />
+            <span>GS1-128</span>
+          </button>
+
+          <button
+            onClick={() => setIsCalibrateModalOpen(true)}
+            title="Printhead Calibration & Darkness"
+            className="flex items-center space-x-1 px-2 py-1 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 rounded text-[11px] font-medium transition-colors"
+          >
+            <Flame className="w-3.5 h-3.5" />
+            <span>Calibrate</span>
+          </button>
+
           <button
             onClick={() => setIsZplModalOpen(true)}
             className="flex items-center space-x-1.5 px-2.5 py-1 bg-[#27272A] hover:bg-[#3F3F46] text-[#E4E4E7] rounded text-[11px] font-medium border border-[#3F3F46] transition-colors"
           >
             <FileCode className="w-3.5 h-3.5 text-emerald-400" />
-            <span>ZPL Stream</span>
+            <span>ZPL</span>
           </button>
 
           <button
@@ -288,6 +361,8 @@ export const RibbonToolbar: React.FC = () => {
       </div>
 
       <ZplPreviewModal isOpen={isZplModalOpen} onClose={() => setIsZplModalOpen(false)} />
+      <GS1WizardModal isOpen={isGs1ModalOpen} onClose={() => setIsGs1ModalOpen(false)} />
+      <PrintheadCalibrateModal isOpen={isCalibrateModalOpen} onClose={() => setIsCalibrateModalOpen(false)} />
     </>
   );
 };

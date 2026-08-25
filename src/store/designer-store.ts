@@ -143,6 +143,8 @@ interface DesignerState {
   duplicateElement: (id: string) => void;
   bringForward: (id: string) => void;
   sendBackward: (id: string) => void;
+  alignElement: (id: string, alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => void;
+  centerOnCanvas: (id: string, axis?: 'horizontal' | 'vertical' | 'both') => void;
 
   // RFID Actions
   updateRfidConfig: (partial: Partial<RfidConfig>) => void;
@@ -375,6 +377,48 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
     if (elem && elem.zIndex > 1) {
       updateElement(id, { zIndex: elem.zIndex - 1 });
     }
+  },
+
+  alignElement: (id, alignment) => {
+    const { template, updateElement } = get();
+    const elem = template.elements.find((e) => e.id === id);
+    if (!elem) return;
+
+    switch (alignment) {
+      case 'left':
+        updateElement(id, { x: 2 });
+        break;
+      case 'center':
+        updateElement(id, { x: Math.max(0, Math.round(((template.width - elem.width) / 2) * 10) / 10) });
+        break;
+      case 'right':
+        updateElement(id, { x: Math.max(0, Math.round((template.width - elem.width - 2) * 10) / 10) });
+        break;
+      case 'top':
+        updateElement(id, { y: 2 });
+        break;
+      case 'middle':
+        updateElement(id, { y: Math.max(0, Math.round(((template.height - elem.height) / 2) * 10) / 10) });
+        break;
+      case 'bottom':
+        updateElement(id, { y: Math.max(0, Math.round((template.height - elem.height - 2) * 10) / 10) });
+        break;
+    }
+  },
+
+  centerOnCanvas: (id, axis = 'both') => {
+    const { template, updateElement } = get();
+    const elem = template.elements.find((e) => e.id === id);
+    if (!elem) return;
+
+    const updates: Partial<CanvasElement> = {};
+    if (axis === 'horizontal' || axis === 'both') {
+      updates.x = Math.max(0, Math.round(((template.width - elem.width) / 2) * 10) / 10);
+    }
+    if (axis === 'vertical' || axis === 'both') {
+      updates.y = Math.max(0, Math.round(((template.height - elem.height) / 2) * 10) / 10);
+    }
+    updateElement(id, updates);
   },
 
   updateRfidConfig: (partial) => {
