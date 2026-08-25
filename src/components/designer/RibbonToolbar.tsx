@@ -1,0 +1,265 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useDesignerStore } from '@/store/designer-store';
+import { TextElement, BarcodeElement } from '@/types/label';
+import {
+  Type,
+  Barcode,
+  QrCode,
+  Square,
+  Circle,
+  Minus,
+  Bold,
+  Italic,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  BringToFront,
+  SendToBack,
+  Copy,
+  Trash2,
+  FileCode,
+  Printer,
+  Radio,
+  RotateCw,
+  Plus,
+  Minus as MinusIcon,
+} from 'lucide-react';
+import { ZplPreviewModal } from './ZplPreviewModal';
+
+export const RibbonToolbar: React.FC = () => {
+  const {
+    template,
+    selectedElementId,
+    addElement,
+    updateElement,
+    deleteElement,
+    duplicateElement,
+    bringForward,
+    sendBackward,
+  } = useDesignerStore();
+
+  const [isZplModalOpen, setIsZplModalOpen] = useState(false);
+  const selectedElem = template.elements.find((el) => el.id === selectedElementId);
+  const isText = selectedElem?.type === 'text';
+  const textElem = isText ? (selectedElem as TextElement) : null;
+
+  return (
+    <>
+      <div className="h-10 bg-[#1C1C20] border-b border-[#27272A] flex items-center justify-between px-3 text-xs text-[#D4D4D8] select-none shrink-0 z-20 font-sans">
+        {/* Left Section: Insert Quick Tools */}
+        <div className="flex items-center space-x-1 border-r border-[#27272A] pr-2 mr-2">
+          <span className="text-[10px] uppercase font-mono text-[#71717A] mr-1 hidden sm:inline">
+            Insert:
+          </span>
+
+          <button
+            onClick={() => addElement('text')}
+            title="Insert Text Field"
+            className="flex items-center space-x-1 px-2 py-1 bg-[#27272A]/70 hover:bg-[#3F3F46] hover:text-white rounded text-[11px] font-medium transition-colors"
+          >
+            <Type className="w-3.5 h-3.5 text-blue-400" />
+            <span>Text</span>
+          </button>
+
+          <button
+            onClick={() => addElement('barcode')}
+            title="Insert 1D Barcode (Code 128 / EAN)"
+            className="flex items-center space-x-1 px-2 py-1 bg-[#27272A]/70 hover:bg-[#3F3F46] hover:text-white rounded text-[11px] font-medium transition-colors"
+          >
+            <Barcode className="w-3.5 h-3.5 text-amber-400" />
+            <span>1D Barcode</span>
+          </button>
+
+          <button
+            onClick={() => addElement('qrcode')}
+            title="Insert 2D QR Code"
+            className="flex items-center space-x-1 px-2 py-1 bg-[#27272A]/70 hover:bg-[#3F3F46] hover:text-white rounded text-[11px] font-medium transition-colors"
+          >
+            <QrCode className="w-3.5 h-3.5 text-purple-400" />
+            <span>QR Code</span>
+          </button>
+
+          <button
+            onClick={() => addElement('rect')}
+            title="Insert Rectangle"
+            className="p-1.5 bg-[#27272A]/70 hover:bg-[#3F3F46] hover:text-white rounded transition-colors"
+          >
+            <Square className="w-3.5 h-3.5 text-emerald-400" />
+          </button>
+
+          <button
+            onClick={() => addElement('circle')}
+            title="Insert Circle"
+            className="p-1.5 bg-[#27272A]/70 hover:bg-[#3F3F46] hover:text-white rounded transition-colors"
+          >
+            <Circle className="w-3.5 h-3.5 text-pink-400" />
+          </button>
+
+          <button
+            onClick={() => addElement('line')}
+            title="Insert Line"
+            className="p-1.5 bg-[#27272A]/70 hover:bg-[#3F3F46] hover:text-white rounded transition-colors"
+          >
+            <Minus className="w-3.5 h-3.5 text-cyan-400" />
+          </button>
+        </div>
+
+        {/* Center: Selected Element Formatting Controls */}
+        <div className="flex items-center space-x-1 flex-1 overflow-x-auto">
+          {selectedElem ? (
+            <>
+              {isText && textElem && (
+                <>
+                  {/* Font Size & Weight */}
+                  <div className="flex items-center space-x-1 bg-[#121214] px-1.5 py-0.5 rounded border border-[#27272A]">
+                    <span className="text-[10px] text-[#71717A]">Size:</span>
+                    <input
+                      type="number"
+                      value={textElem.fontSize}
+                      onChange={(e) =>
+                        updateElement(selectedElem.id, {
+                          fontSize: parseInt(e.target.value, 10) || 8,
+                        })
+                      }
+                      className="w-10 bg-transparent text-xs text-white text-center font-mono focus:outline-none"
+                    />
+                    <span className="text-[10px] text-[#71717A]">pt</span>
+                  </div>
+
+                  <button
+                    onClick={() => updateElement(selectedElem.id, { bold: !textElem.bold })}
+                    className={`p-1 rounded text-xs border ${
+                      textElem.bold
+                        ? 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50'
+                        : 'bg-[#27272A]/60 text-[#A1A1AA] border-[#27272A] hover:text-white'
+                    }`}
+                  >
+                    <Bold className="w-3 h-3" />
+                  </button>
+
+                  <button
+                    onClick={() => updateElement(selectedElem.id, { italic: !textElem.italic })}
+                    className={`p-1 rounded text-xs border ${
+                      textElem.italic
+                        ? 'bg-emerald-600/30 text-emerald-300 border-emerald-500/50'
+                        : 'bg-[#27272A]/60 text-[#A1A1AA] border-[#27272A] hover:text-white'
+                    }`}
+                  >
+                    <Italic className="w-3 h-3" />
+                  </button>
+
+                  <div className="h-4 w-[1px] bg-[#27272A] mx-1" />
+
+                  {/* Alignment */}
+                  <button
+                    onClick={() => updateElement(selectedElem.id, { align: 'left' })}
+                    className={`p-1 rounded text-xs ${
+                      textElem.align === 'left' || !textElem.align
+                        ? 'bg-[#27272A] text-white'
+                        : 'text-[#71717A] hover:text-white'
+                    }`}
+                  >
+                    <AlignLeft className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() => updateElement(selectedElem.id, { align: 'center' })}
+                    className={`p-1 rounded text-xs ${
+                      textElem.align === 'center'
+                        ? 'bg-[#27272A] text-white'
+                        : 'text-[#71717A] hover:text-white'
+                    }`}
+                  >
+                    <AlignCenter className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() => updateElement(selectedElem.id, { align: 'right' })}
+                    className={`p-1 rounded text-xs ${
+                      textElem.align === 'right'
+                        ? 'bg-[#27272A] text-white'
+                        : 'text-[#71717A] hover:text-white'
+                    }`}
+                  >
+                    <AlignRight className="w-3 h-3" />
+                  </button>
+                </>
+              )}
+
+              <div className="h-4 w-[1px] bg-[#27272A] mx-1" />
+
+              {/* Rotation */}
+              <button
+                onClick={() =>
+                  updateElement(selectedElem.id, {
+                    rotation: ((selectedElem.rotation || 0) + 90) % 360,
+                  })
+                }
+                title="Rotate 90°"
+                className="flex items-center space-x-1 px-1.5 py-0.5 bg-[#27272A]/60 hover:bg-[#3F3F46] text-[#A1A1AA] hover:text-white rounded text-[11px]"
+              >
+                <RotateCw className="w-3 h-3" />
+                <span className="font-mono text-[10px]">{selectedElem.rotation}°</span>
+              </button>
+
+              {/* Layer Actions */}
+              <button
+                onClick={() => bringForward(selectedElem.id)}
+                title="Bring Forward"
+                className="p-1 text-[#A1A1AA] hover:text-white hover:bg-[#27272A] rounded"
+              >
+                <BringToFront className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => sendBackward(selectedElem.id)}
+                title="Send Backward"
+                className="p-1 text-[#A1A1AA] hover:text-white hover:bg-[#27272A] rounded"
+              >
+                <SendToBack className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => duplicateElement(selectedElem.id)}
+                title="Duplicate (Ctrl+D)"
+                className="p-1 text-[#A1A1AA] hover:text-white hover:bg-[#27272A] rounded"
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => deleteElement(selectedElem.id)}
+                title="Delete (Del)"
+                className="p-1 text-[#A1A1AA] hover:text-red-400 hover:bg-red-950/30 rounded"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </>
+          ) : (
+            <span className="text-[11px] text-[#71717A] italic">
+              Click an element on the canvas to inspect and format properties
+            </span>
+          )}
+        </div>
+
+        {/* Right Section: Output & Print Trigger */}
+        <div className="flex items-center space-x-2 border-l border-[#27272A] pl-2 ml-2">
+          <button
+            onClick={() => setIsZplModalOpen(true)}
+            className="flex items-center space-x-1.5 px-2.5 py-1 bg-[#27272A] hover:bg-[#3F3F46] text-[#E4E4E7] rounded text-[11px] font-medium border border-[#3F3F46] transition-colors"
+          >
+            <FileCode className="w-3.5 h-3.5 text-emerald-400" />
+            <span>ZPL Stream</span>
+          </button>
+
+          <button
+            onClick={() => setIsZplModalOpen(true)}
+            className="flex items-center space-x-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[11px] font-semibold shadow-xs transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Print</span>
+          </button>
+        </div>
+      </div>
+
+      <ZplPreviewModal isOpen={isZplModalOpen} onClose={() => setIsZplModalOpen(false)} />
+    </>
+  );
+};
