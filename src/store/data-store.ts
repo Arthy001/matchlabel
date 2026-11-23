@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { Dataset, DatasetRow, SerializerConfig } from '@/types/data';
 import * as XLSX from 'xlsx';
 import Papa from 'papaparse';
@@ -68,8 +69,10 @@ interface DataState {
   deleteDataset: (id: string) => void;
 }
 
-export const useDataStore = create<DataState>((set, get) => ({
-  datasets: [SAMPLE_DATASET],
+export const useDataStore = create<DataState>()(
+  persist(
+    (set, get) => ({
+      datasets: [SAMPLE_DATASET],
   activeDatasetId: 'ds_sample',
   previewRowIndex: 0,
   serializer: {
@@ -182,4 +185,14 @@ export const useDataStore = create<DataState>((set, get) => ({
       return { success: false, message: `Import failed: ${msg}` };
     }
   },
-}));
+}),
+    {
+      name: 'matchlabel_data_store',
+      partialize: (state) => ({
+        datasets: state.datasets,
+        activeDatasetId: state.activeDatasetId,
+        serializer: state.serializer,
+      }),
+    }
+  )
+);

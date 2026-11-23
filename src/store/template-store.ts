@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { LabelTemplate } from '@/types/label';
 
 export interface PrebuiltTemplate {
@@ -379,40 +380,48 @@ interface TemplateStoreState {
   exportTemplateJson: (template: LabelTemplate) => void;
 }
 
-export const useTemplateStore = create<TemplateStoreState>((set, get) => ({
-  savedTemplates: [],
-  activeCategory: 'all',
+export const useTemplateStore = create<TemplateStoreState>()(
+  persist(
+    (set, get) => ({
+      savedTemplates: [],
+      activeCategory: 'all',
 
-  setActiveCategory: (activeCategory) => set({ activeCategory }),
+      setActiveCategory: (activeCategory) => set({ activeCategory }),
 
-  saveTemplate: (template) => {
-    const { savedTemplates } = get();
-    const existingIndex = savedTemplates.findIndex((t) => t.id === template.id);
-    let updated: LabelTemplate[];
+      saveTemplate: (template) => {
+        const { savedTemplates } = get();
+        const existingIndex = savedTemplates.findIndex((t) => t.id === template.id);
+        let updated: LabelTemplate[];
 
-    if (existingIndex >= 0) {
-      updated = [...savedTemplates];
-      updated[existingIndex] = { ...template, updatedAt: new Date().toISOString() };
-    } else {
-      updated = [{ ...template, updatedAt: new Date().toISOString() }, ...savedTemplates];
+        if (existingIndex >= 0) {
+          updated = [...savedTemplates];
+          updated[existingIndex] = { ...template, updatedAt: new Date().toISOString() };
+        } else {
+          updated = [{ ...template, updatedAt: new Date().toISOString() }, ...savedTemplates];
+        }
+
+        set({ savedTemplates: updated });
+      },
+
+      deleteSavedTemplate: (id) => {
+        const { savedTemplates } = get();
+        set({ savedTemplates: savedTemplates.filter((t) => t.id !== id) });
+      },
+
+      exportTemplateJson: (template) => {
+        const jsonStr = JSON.stringify(template, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${template.name.toLowerCase().replace(/\s+/g, '_')}_template.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+    }),
+    {
+      name: 'matchlabel_templates_store',
+      partialize: (state) => ({ savedTemplates: state.savedTemplates }),
     }
-
-    set({ savedTemplates: updated });
-  },
-
-  deleteSavedTemplate: (id) => {
-    const { savedTemplates } = get();
-    set({ savedTemplates: savedTemplates.filter((t) => t.id !== id) });
-  },
-
-  exportTemplateJson: (template) => {
-    const jsonStr = JSON.stringify(template, null, 2);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${template.name.toLowerCase().replace(/\s+/g, '_')}_template.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  },
-}));
+  )
+);

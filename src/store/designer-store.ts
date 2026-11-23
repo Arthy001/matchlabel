@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import {
   CanvasElement,
   ElementType,
@@ -7,6 +8,7 @@ import {
   TextElement,
   BarcodeElement,
   ShapeElement,
+  ImageElement,
 } from '@/types/label';
 
 const DEFAULT_RFID_CONFIG: RfidConfig = {
@@ -154,8 +156,10 @@ interface DesignerState {
   redo: () => void;
 }
 
-export const useDesignerStore = create<DesignerState>((set, get) => ({
-  template: DEFAULT_TEMPLATE,
+export const useDesignerStore = create<DesignerState>()(
+  persist(
+    (set, get) => ({
+      template: DEFAULT_TEMPLATE,
   selectedElementId: 'elem_barcode',
   zoom: 1.2,
   history: [DEFAULT_TEMPLATE],
@@ -313,6 +317,23 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
           strokeWidth: 0.3,
           strokeColor: '#000000',
         } as ShapeElement;
+        break;
+
+      case 'image':
+        newElem = {
+          id,
+          type: 'image',
+          name: `Image ${nextZIndex}`,
+          x: defaultX,
+          y: defaultY,
+          width: 30,
+          height: 30,
+          rotation: 0,
+          zIndex: nextZIndex,
+          src: '',
+          threshold: 128,
+          ditherMode: 'floyd-steinberg',
+        } as ImageElement;
         break;
 
       default:
@@ -488,4 +509,10 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
       set({ template: next, historyIndex: historyIndex + 1 });
     }
   },
-}));
+}),
+    {
+      name: 'matchlabel_designer_store',
+      partialize: (state) => ({ template: state.template }),
+    }
+  )
+);

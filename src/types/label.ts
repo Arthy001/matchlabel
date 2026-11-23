@@ -86,8 +86,11 @@ export interface ShapeElement extends BaseElement {
 export interface ImageElement extends BaseElement {
   type: 'image';
   src: string; // Base64 data url
+  previewSrc?: string; // 1-bit monochrome preview data url
   ditheredHex?: string; // Cached ZPL ^GFA binary hex
   threshold?: number; // 0 - 255 for black/white binarization
+  ditherMode?: 'floyd-steinberg' | 'threshold';
+  invert?: boolean;
 }
 
 export type CanvasElement = TextElement | BarcodeElement | ShapeElement | ImageElement;

@@ -5,14 +5,18 @@ import { useDesignerStore } from '@/store/designer-store';
 import {
   TextElement,
   BarcodeElement,
+  ImageElement,
   Dpi,
   BarcodeType,
 } from '@/types/label';
+import { ImageProcessor } from '@/lib/image-processor';
+import { mmToDots } from '@/lib/units';
 import {
   Sliders,
   Type,
   Barcode,
   Square,
+  Image as ImageIcon,
   Radio,
   Move,
 } from 'lucide-react';
@@ -28,6 +32,41 @@ export const RightPropertyPanel: React.FC = () => {
 
   const selectedElem = template.elements.find((el) => el.id === selectedElementId);
 
+  const handleImagePropertyChange = async (updates: Partial<ImageElement>) => {
+    if (!selectedElem || selectedElem.type !== 'image') return;
+    const imgElem = selectedElem as ImageElement;
+    const newThreshold = updates.threshold ?? imgElem.threshold ?? 128;
+    const newDitherMode = updates.ditherMode ?? imgElem.ditherMode ?? 'floyd-steinberg';
+    const newInvert = updates.invert ?? imgElem.invert ?? false;
+    const widthMm = updates.width ?? imgElem.width;
+    const heightMm = updates.height ?? imgElem.height;
+
+    try {
+      const img = await ImageProcessor.loadImage(imgElem.src);
+      const widthDots = mmToDots(widthMm, template.dpi);
+      const heightDots = mmToDots(heightMm, template.dpi);
+      const processed = ImageProcessor.processImage(img, {
+        widthDots,
+        heightDots,
+        threshold: newThreshold,
+        ditherMode: newDitherMode,
+        invert: newInvert,
+      });
+
+      updateElement(selectedElem.id, {
+        ...updates,
+        threshold: newThreshold,
+        ditherMode: newDitherMode,
+        invert: newInvert,
+        previewSrc: processed.previewDataUrl,
+        ditheredHex: processed.zplGfa,
+      });
+    } catch (e) {
+      console.error('Failed to re-process image:', e);
+      updateElement(selectedElem.id, updates);
+    }
+  };
+
   return (
     <aside className="w-72 bg-[#18181B] border-l border-[#27272A] text-[#D4D4D8] flex flex-col shrink-0 select-none overflow-y-auto font-sans text-xs">
       {selectedElem ? (
@@ -38,6 +77,7 @@ export const RightPropertyPanel: React.FC = () => {
               {selectedElem.type === 'text' && <Type className="w-4 h-4 text-blue-400" />}
               {selectedElem.type === 'barcode' && <Barcode className="w-4 h-4 text-amber-400" />}
               {selectedElem.type === 'rect' && <Square className="w-4 h-4 text-emerald-400" />}
+              {selectedElem.type === 'image' && <ImageIcon className="w-4 h-4 text-orange-400" />}
               <span className="font-semibold text-white tracking-tight">{selectedElem.name}</span>
             </div>
             <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 bg-[#27272A] text-[#A1A1AA] rounded border border-[#3F3F46]">
@@ -92,7 +132,14 @@ export const RightPropertyPanel: React.FC = () => {
                   type="number"
                   step="0.5"
                   value={selectedElem.width}
-                  onChange={(e) => updateElement(selectedElem.id, { width: parseFloat(e.target.value) || 1 })}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value) || 1;
+                    if (selectedElem.type === 'image') {
+                      handleImagePropertyChange({ width: val });
+                    } else {
+                      updateElement(selectedElem.id, { width: val });
+                    }
+                  }}
                   className="w-full bg-[#121214] border border-[#27272A] rounded px-2 py-1 text-xs text-white font-mono focus:outline-none focus:border-emerald-500 mt-0.5"
                 />
               </div>
@@ -106,7 +153,14 @@ export const RightPropertyPanel: React.FC = () => {
                   type="number"
                   step="0.5"
                   value={selectedElem.height}
-                  onChange={(e) => updateElement(selectedElem.id, { height: parseFloat(e.target.value) || 1 })}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value) || 1;
+                    if (selectedElem.type === 'image') {
+                      handleImagePropertyChange({ height: val });
+                    } else {
+                      updateElement(selectedElem.id, { height: val });
+                    }
+                  }}
                   className="w-full bg-[#121214] border border-[#27272A] rounded px-2 py-1 text-xs text-white font-mono focus:outline-none focus:border-emerald-500 mt-0.5"
                 />
               </div>
@@ -229,6 +283,95 @@ export const RightPropertyPanel: React.FC = () => {
                 />
                 <label htmlFor="showTextProp" className="text-xs text-[#A1A1AA]">
                   Human-readable text line
+                </label>
+              </div>
+            </div>
+          )}
+
+          {selectedElem.type === 'image' && (
+            <div className="border-t border-[#27272A] pt-3 space-y-3">
+              <span className="text-[11px] font-semibold text-[#A1A1AA] uppercase tracking-wider flex items-center space-x-1">
+                <ImageIcon className="w-3 h-3 text-orange-400" />
+                <span>Monochrome Dithering</span>
+              </span>
+
+              {/* Preview Box */}
+              {(selectedElem as ImageElement).previewSrc && (
+                <div className="bg-[#121214] p-2 rounded border border-[#27272A] flex flex-col items-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={(selectedElem as ImageElement).previewSrc}
+                    alt="1-bit preview"
+                    className="max-h-24 max-w-full object-contain border border-[#3F3F46] bg-white rounded p-1"
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                  <span className="text-[10px] text-[#71717A] mt-1 font-mono">
+                    {mmToDots(selectedElem.width, template.dpi)} x {mmToDots(selectedElem.height, template.dpi)} dots @ {template.dpi} DPI
+                  </span>
+                </div>
+              )}
+
+              {/* Algorithm */}
+              <div>
+                <label className="text-[10px] text-[#71717A]">Algorithm</label>
+                <div className="grid grid-cols-2 gap-1 mt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleImagePropertyChange({ ditherMode: 'floyd-steinberg' })}
+                    className={`px-2 py-1.5 text-xs rounded transition-colors text-center ${
+                      ((selectedElem as ImageElement).ditherMode || 'floyd-steinberg') === 'floyd-steinberg'
+                        ? 'bg-orange-600/80 text-white font-medium border border-orange-500'
+                        : 'bg-[#121214] text-[#A1A1AA] hover:text-white border border-[#27272A]'
+                    }`}
+                  >
+                    Floyd-Steinberg
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleImagePropertyChange({ ditherMode: 'threshold' })}
+                    className={`px-2 py-1.5 text-xs rounded transition-colors text-center ${
+                      (selectedElem as ImageElement).ditherMode === 'threshold'
+                        ? 'bg-orange-600/80 text-white font-medium border border-orange-500'
+                        : 'bg-[#121214] text-[#A1A1AA] hover:text-white border border-[#27272A]'
+                    }`}
+                  >
+                    Threshold
+                  </button>
+                </div>
+              </div>
+
+              {/* Threshold Slider */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] text-[#71717A]">Threshold Level</label>
+                  <span className="text-[10px] font-mono text-orange-400">
+                    {(selectedElem as ImageElement).threshold ?? 128}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="10"
+                  max="245"
+                  step="1"
+                  value={(selectedElem as ImageElement).threshold ?? 128}
+                  onChange={(e) =>
+                    handleImagePropertyChange({ threshold: parseInt(e.target.value, 10) })
+                  }
+                  className="w-full mt-1.5 accent-orange-500 cursor-pointer"
+                />
+              </div>
+
+              {/* Invert Checkbox */}
+              <div className="flex items-center space-x-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="invertProp"
+                  checked={(selectedElem as ImageElement).invert ?? false}
+                  onChange={(e) => handleImagePropertyChange({ invert: e.target.checked })}
+                  className="rounded bg-[#121214] border-[#27272A] text-orange-600 focus:ring-0"
+                />
+                <label htmlFor="invertProp" className="text-xs text-[#A1A1AA]">
+                  Invert Monochrome (White on Black)
                 </label>
               </div>
             </div>

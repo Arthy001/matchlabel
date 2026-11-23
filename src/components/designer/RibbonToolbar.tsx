@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
 import { TextElement } from '@/types/label';
+import { ImageProcessor } from '@/lib/image-processor';
+import { mmToDots } from '@/lib/units';
 import {
   Type,
   Barcode,
@@ -10,6 +12,7 @@ import {
   Square,
   Circle,
   Minus,
+  Image as ImageIcon,
   Bold,
   Italic,
   AlignLeft,
@@ -51,9 +54,48 @@ export const RibbonToolbar: React.FC = () => {
   const [isZplModalOpen, setIsZplModalOpen] = useState(false);
   const [isGs1ModalOpen, setIsGs1ModalOpen] = useState(false);
   const [isCalibrateModalOpen, setIsCalibrateModalOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const selectedElem = template.elements.find((el) => el.id === selectedElementId);
   const isText = selectedElem?.type === 'text';
   const textElem = isText ? (selectedElem as TextElement) : null;
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const img = await ImageProcessor.loadImage(file);
+      const aspect = (img.naturalWidth || img.width) / (img.naturalHeight || img.height || 1);
+      const widthMm = Math.min(35, Math.round(template.width * 0.4));
+      const heightMm = Math.max(5, Math.round(widthMm / aspect));
+
+      const widthDots = mmToDots(widthMm, template.dpi);
+      const heightDots = mmToDots(heightMm, template.dpi);
+
+      const processed = ImageProcessor.processImage(img, {
+        widthDots,
+        heightDots,
+        threshold: 128,
+        ditherMode: 'floyd-steinberg',
+      });
+
+      addElement('image', {
+        name: file.name.replace(/\.[^/.]+$/, '').substring(0, 16) || 'Image',
+        src: img.src,
+        previewSrc: processed.previewDataUrl,
+        ditheredHex: processed.zplGfa,
+        width: widthMm,
+        height: heightMm,
+        threshold: 128,
+        ditherMode: 'floyd-steinberg',
+      });
+    } catch (err) {
+      console.error('Image upload failed:', err);
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   return (
     <>
@@ -135,6 +177,22 @@ export const RibbonToolbar: React.FC = () => {
           >
             <Minus className="w-3.5 h-3.5 text-cyan-400" />
           </button>
+
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            title="Insert Image / Logo (Floyd-Steinberg Dithered)"
+            className="flex items-center space-x-1 px-2 py-1 bg-[#27272A]/70 hover:bg-[#3F3F46] hover:text-white rounded text-[11px] font-medium transition-colors"
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-orange-400" />
+            <span>Image</span>
+          </button>
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleImageUpload}
+            accept="image/*"
+            className="hidden"
+          />
         </div>
         </div>
 

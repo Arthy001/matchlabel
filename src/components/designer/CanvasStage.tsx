@@ -4,7 +4,7 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
 import { useDataStore } from '@/store/data-store';
 import { DataInterpolator } from '@/lib/data-interpolator';
-import { CanvasElement, TextElement, BarcodeElement, ShapeElement } from '@/types/label';
+import { CanvasElement, TextElement, BarcodeElement, ShapeElement, ImageElement } from '@/types/label';
 import { BarcodeRenderer } from './BarcodeRenderer';
 
 const SCREEN_PIXELS_PER_MM = 3.7795; // 96 DPI standard scale
@@ -438,6 +438,23 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
                           marginTop: `${elemHeightPx / 2}px`,
                         }}
                       />
+                    )}
+
+                    {/* 5. Image / Logo Rendering */}
+                    {elem.type === 'image' && (
+                      <div className="w-full h-full flex items-center justify-center overflow-hidden bg-white/20">
+                        {((elem as ImageElement).previewSrc || (elem as ImageElement).src) ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={(elem as ImageElement).previewSrc || (elem as ImageElement).src}
+                            alt={elem.name}
+                            className="w-full h-full object-contain pointer-events-none select-none"
+                            style={{ imageRendering: 'pixelated' }}
+                          />
+                        ) : (
+                          <div className="text-[9px] text-[#71717A] font-mono text-center p-1">No Image Data</div>
+                        )}
+                      </div>
                     )}
 
                     {/* 8-Point Transform Handles (CAD / Desktop Precision Box) */}
