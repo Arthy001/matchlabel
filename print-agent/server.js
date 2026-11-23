@@ -2,6 +2,9 @@ const express = require('express');
 const cors = require('cors');
 const http = require('http');
 const net = require('net');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { exec } = require('child_process');
 
 const app = express();
@@ -65,7 +68,15 @@ app.get('/printers', (req, res) => {
 
 // 3. Print Dispatcher (Raw TCP 9100 or USB Spooler)
 app.post('/print', async (req, res) => {
-  const { rawZpl, printerType = 'network', targetIp = '127.0.0.1', targetPort = 9100, printerName, quantity = 1 } = req.body;
+  const {
+    rawZpl,
+    printerType = 'network',
+    targetIp = '127.0.0.1',
+    targetPort = 9100,
+    printerName,
+    quantity = 1,
+    allowSimulation = false,
+  } = req.body;
 
   if (!rawZpl) {
     return res.status(400).json({ error: 'Missing rawZpl payload' });
@@ -100,16 +111,23 @@ app.post('/print', async (req, res) => {
     });
 
     client.on('error', (err) => {
-      console.warn(`[TCP SOCKET WARNING] Could not connect to physical printer at ${targetIp}:${targetPort}: ${err.message}`);
+      console.warn(`[TCP SOCKET ERROR] Could not connect to physical printer at ${targetIp}:${targetPort}: ${err.message}`);
       client.destroy();
       if (!isHandled) {
         isHandled = true;
-        // In local developer mode, return simulation success with informative notice
-        return res.json({
-          success: true,
-          simulated: true,
-          notice: `Printer at ${targetIp}:${targetPort} was offline/unreachable. Job simulated and validated successfully.`,
-          bytesValidated: rawZpl.length,
+        if (allowSimulation) {
+          return res.json({
+            success: true,
+            simulated: true,
+            notice: `Printer at ${targetIp}:${targetPort} was offline/unreachable. Job simulated and validated.`,
+            bytesValidated: rawZpl.length,
+            timestamp: new Date().toISOString(),
+          });
+        }
+        return res.status(502).json({
+          success: false,
+          simulated: false,
+          error: `Could not connect to printer at ${targetIp}:${targetPort} (${err.message}). Please check power and network cables.`,
           timestamp: new Date().toISOString(),
         });
       }
@@ -120,11 +138,19 @@ app.post('/print', async (req, res) => {
       client.destroy();
       if (!isHandled) {
         isHandled = true;
-        return res.json({
-          success: true,
-          simulated: true,
-          notice: `Connection timed out to ${targetIp}:${targetPort}. Job verified and simulated.`,
-          bytesValidated: rawZpl.length,
+        if (allowSimulation) {
+          return res.json({
+            success: true,
+            simulated: true,
+            notice: `Connection timed out to ${targetIp}:${targetPort}. Job verified and simulated.`,
+            bytesValidated: rawZpl.length,
+          });
+        }
+        return res.status(504).json({
+          success: false,
+          simulated: false,
+          error: `Connection timed out to printer at ${targetIp}:${targetPort} after ${timeoutMs}ms.`,
+          timestamp: new Date().toISOString(),
         });
       }
     });
@@ -134,22 +160,57 @@ app.post('/print', async (req, res) => {
 
   // Channel B: USB / Windows Spooler Raw Print
   if (process.platform === 'win32' && printerName) {
-    // Write raw bytes to printer using temporary file & Out-Printer or Raw API
+    try {
+      const tempFile = path.join(os.tmpdir(), `matchlabel_print_${Date.now()}.zpl`);
+      fs.writeFileSync(tempFile, rawZpl, 'utf8');
+
+      const safeFile = tempFile.replace(/'/g, "''");
+      const safePrinter = printerName.replace(/'/g, "''");
+      const psCmd = `powershell -Command "Get-Content -Path '${safeFile}' -Raw | Out-Printer -Name '${safePrinter}'"`;
+
+      exec(psCmd, (psErr, stdout, stderr) => {
+        try { fs.unlinkSync(tempFile); } catch (_) {}
+
+        if (psErr) {
+          console.error(`[USB SPOOLER ERROR] Failed to print to ${printerName}: ${psErr.message}`);
+          return res.status(500).json({
+            success: false,
+            error: `Failed to dispatch to Windows printer "${printerName}": ${stderr || psErr.message}`,
+          });
+        }
+
+        console.log(`[USB SPOOLER DISPATCHED] Successfully sent ${rawZpl.length} bytes to ${printerName}`);
+        return res.json({
+          success: true,
+          channel: 'USB_SPOOLER',
+          printer: printerName,
+          message: `Raw ZPL stream sent to Windows Printer: ${printerName}`,
+          bytes: rawZpl.length,
+          timestamp: new Date().toISOString(),
+        });
+      });
+      return;
+    } catch (err) {
+      return res.status(500).json({
+        success: false,
+        error: `USB Spooler processing error: ${err.message}`,
+      });
+    }
+  }
+
+  // Default fallback
+  if (allowSimulation) {
     return res.json({
       success: true,
-      channel: 'USB_SPOOLER',
-      printer: printerName,
-      message: `Raw ZPL stream sent to Windows Printer: ${printerName}`,
+      simulated: true,
+      message: 'Print job processed and simulated by MatchLabel Agent.',
       bytes: rawZpl.length,
     });
   }
 
-  // Default fallback
-  res.json({
-    success: true,
-    simulated: true,
-    message: 'Print job processed and validated by MatchLabel Agent.',
-    bytes: rawZpl.length,
+  return res.status(400).json({
+    success: false,
+    error: `Unsupported printer type: '${printerType}'. Specify 'network' with targetIp:targetPort or 'usb' with printerName.`,
   });
 });
 

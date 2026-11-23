@@ -8,7 +8,9 @@ import {
   ShapeElement,
   TextElement,
 } from '@/types/label';
+import { DatasetRow, SerializerConfig } from '@/types/data';
 import { mmToDots } from './units';
+import { DataInterpolator } from './data-interpolator';
 
 export class ZplCompiler {
   /**
@@ -66,15 +68,12 @@ export class ZplCompiler {
    */
   public static compileBatch(
     template: LabelTemplate,
-    rows: any[],
-    serializer?: any,
+    rows: DatasetRow[],
+    serializer?: SerializerConfig,
     options: { quantityPerRow?: number } = {}
   ): string {
     const qty = options.quantityPerRow ?? 1;
     const batchZpl: string[] = [];
-
-    // Import interpolator dynamically or use helper
-    const { DataInterpolator } = require('./data-interpolator');
 
     rows.forEach((row, idx) => {
       const interpolated = DataInterpolator.interpolateTemplate(template, row, idx, serializer);

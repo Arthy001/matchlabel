@@ -121,7 +121,7 @@ export class LicensingEngine {
   /**
    * Generates a license key for customer
    */
-  public static generateKey(plan: PlanTier, orgName: string): string {
+  public static generateKey(plan: PlanTier): string {
     const randomHex = Math.random().toString(16).substring(2, 6).toUpperCase();
     const timestamp = Date.now().toString(36).substring(2, 6).toUpperCase();
     return `MLPRO-${plan.toUpperCase()}-${randomHex}-${timestamp}`;

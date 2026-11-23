@@ -4,7 +4,6 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
 import { ZplCompiler } from '@/lib/zpl-compiler';
 import {
-  FileText,
   Printer,
   FileCode,
   Download,
@@ -14,9 +13,6 @@ import {
   Redo2,
   Copy,
   Trash2,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
   Type,
   Barcode,
   QrCode,
@@ -26,12 +22,7 @@ import {
   Radio,
   Database,
   HelpCircle,
-  Settings,
-  Grid,
-  Eye,
-  Layers,
   Sparkles,
-  CreditCard,
 } from 'lucide-react';
 import { ZplPreviewModal } from './ZplPreviewModal';
 import { TemplateHubModal } from '../cloud/TemplateHubModal';
@@ -65,8 +56,6 @@ export const DesktopMenuBar: React.FC = () => {
     selectedElementId,
     deleteElement,
     duplicateElement,
-    zoom,
-    setZoom,
     updateRfidConfig,
   } = useDesignerStore();
 

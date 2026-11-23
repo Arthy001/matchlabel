@@ -6,15 +6,10 @@ import { useDesignerStore } from '@/store/designer-store';
 import {
   X,
   FolderOpen,
-  Plus,
   Save,
   Download,
-  Upload,
   Radio,
-  Barcode,
-  Package,
   Layers,
-  Sparkles,
   Check,
 } from 'lucide-react';
 
@@ -60,7 +55,7 @@ export const TemplateHubModal: React.FC<TemplateHubModalProps> = ({ isOpen, onCl
             <div>
               <h3 className="font-bold text-white text-sm">Cloud Template Hub & Gallery</h3>
               <p className="text-[11px] text-[#71717A]">
-                Load industry-standard label designs or manage your organization's cloud templates.
+                Load industry-standard label designs or manage your organization&apos;s cloud templates.
               </p>
             </div>
           </div>
@@ -208,7 +203,7 @@ export const TemplateHubModal: React.FC<TemplateHubModalProps> = ({ isOpen, onCl
                   <Layers className="w-10 h-10 mx-auto text-[#3F3F46]" />
                   <p className="text-xs">No saved cloud templates yet.</p>
                   <p className="text-[11px]">
-                    Click "Save Current Template" at the top to store designs in your cloud library.
+                    Click &quot;Save Current Template&quot; at the top to store designs in your cloud library.
                   </p>
                 </div>
               )}

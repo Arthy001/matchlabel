@@ -67,6 +67,7 @@ export interface BarcodeElement extends BaseElement {
   barcodeType: BarcodeType;
   data: string;
   showText?: boolean;
+  altText?: string;
   textPosition?: 'bottom' | 'top' | 'none';
   barWidth?: number; // module width in dots (1 to 10)
   ratio?: number; // wide to narrow bar ratio (2.0 to 3.0)

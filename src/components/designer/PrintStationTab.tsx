@@ -3,28 +3,22 @@
 import React, { useState } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
 import { useDataStore } from '@/store/data-store';
-import { useTemplateStore, PREBUILT_TEMPLATES } from '@/store/template-store';
+import { PREBUILT_TEMPLATES } from '@/store/template-store';
 import { ZplCompiler } from '@/lib/zpl-compiler';
 import { PrintClient } from '@/lib/print-client';
 import {
   Monitor,
   Printer,
-  Barcode,
   Radio,
   Plus,
   Minus,
   CheckCircle2,
-  Layers,
-  Sparkles,
-  Zap,
-  RotateCcw,
   Search,
 } from 'lucide-react';
 
 export const PrintStationTab: React.FC = () => {
   const { template, setTemplate } = useDesignerStore();
   const { datasets, activeDatasetId, previewRowIndex, setPreviewRowIndex } = useDataStore();
-  const { savedTemplates } = useTemplateStore();
 
   const [quantity, setQuantity] = useState<number>(1);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);

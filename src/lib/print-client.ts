@@ -14,6 +14,26 @@ export interface AgentStatus {
   message?: string;
 }
 
+export interface PrinterInfo {
+  name: string;
+  driverName?: string;
+  portName?: string;
+  status?: string;
+  isDefault?: boolean;
+}
+
+export interface RfidResponse {
+  success: boolean;
+  command?: string;
+  offset?: string;
+  readPower?: number;
+  writePower?: number;
+  antennaPort?: number;
+  zplEmitted?: string;
+  message?: string;
+  error?: string;
+}
+
 export class PrintClient {
   private static AGENT_URL = 'http://127.0.0.1:9191';
 
@@ -45,7 +65,7 @@ export class PrintClient {
   /**
    * Fetches installed printers from the local machine
    */
-  public static async getPrinters(): Promise<any[]> {
+  public static async getPrinters(): Promise<PrinterInfo[]> {
     try {
       const res = await fetch(`${this.AGENT_URL}/printers`);
       if (res.ok) {
@@ -92,7 +112,7 @@ export class PrintClient {
           message: err.error || 'Failed to dispatch print job.',
         };
       }
-    } catch (e: any) {
+    } catch {
       return {
         success: false,
         message: 'Could not communicate with Local Print Agent at 127.0.0.1:9191. Please start the agent service.',
@@ -103,7 +123,7 @@ export class PrintClient {
   /**
    * Calibrate RFID Transponder position
    */
-  public static async calibrateRfid(positionOffset: string = 'F0'): Promise<any> {
+  public static async calibrateRfid(positionOffset: string = 'F0'): Promise<RfidResponse> {
     try {
       const res = await fetch(`${this.AGENT_URL}/rfid/calibrate`, {
         method: 'POST',
@@ -111,15 +131,16 @@ export class PrintClient {
         body: JSON.stringify({ positionOffset }),
       });
       return await res.json();
-    } catch (e: any) {
-      return { success: false, error: e.message };
+    } catch (e: unknown) {
+      const errorMsg = e instanceof Error ? e.message : String(e);
+      return { success: false, error: errorMsg };
     }
   }
 
   /**
    * Adjust RFID Read/Write power levels
    */
-  public static async setRfidPower(readPower: number, writePower: number, antennaPort: number = 1): Promise<any> {
+  public static async setRfidPower(readPower: number, writePower: number, antennaPort: number = 1): Promise<RfidResponse> {
     try {
       const res = await fetch(`${this.AGENT_URL}/rfid/power`, {
         method: 'POST',
@@ -127,8 +148,9 @@ export class PrintClient {
         body: JSON.stringify({ readPower, writePower, antennaPort }),
       });
       return await res.json();
-    } catch (e: any) {
-      return { success: false, error: e.message };
+    } catch (e: unknown) {
+      const errorMsg = e instanceof Error ? e.message : String(e);
+      return { success: false, error: errorMsg };
     }
   }
 }

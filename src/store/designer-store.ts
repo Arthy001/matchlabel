@@ -136,7 +136,7 @@ interface DesignerState {
   setActiveTab: (tab: 'designer' | 'rfid' | 'data' | 'station' | 'settings' | 'guide') => void;
 
   // Element Actions
-  addElement: (type: ElementType) => void;
+  addElement: (type: ElementType, customProps?: Partial<CanvasElement>) => void;
   updateElement: (id: string, partial: Partial<CanvasElement>, saveHistory?: boolean) => void;
   commitHistory: () => void;
   deleteElement: (id: string) => void;
@@ -180,7 +180,7 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
 
   setActiveTab: (activeTab) => set({ activeTab }),
 
-  addElement: (type) => {
+  addElement: (type, customProps) => {
     const { template, history, historyIndex } = get();
     const id = `elem_${Date.now()}`;
     const nextZIndex = template.elements.length + 1;
@@ -247,6 +247,23 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
         } as BarcodeElement;
         break;
 
+      case 'datamatrix':
+        newElem = {
+          id,
+          type: 'datamatrix',
+          name: `DataMatrix ${nextZIndex}`,
+          x: defaultX,
+          y: defaultY,
+          width: 20,
+          height: 20,
+          rotation: 0,
+          zIndex: nextZIndex,
+          barcodeType: 'datamatrix',
+          data: '1234567890',
+          showText: false,
+        } as BarcodeElement;
+        break;
+
       case 'rect':
         newElem = {
           id,
@@ -281,8 +298,29 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
         } as ShapeElement;
         break;
 
+      case 'line':
+        newElem = {
+          id,
+          type: 'line',
+          name: `Line ${nextZIndex}`,
+          x: defaultX,
+          y: defaultY,
+          width: 40,
+          height: 2,
+          rotation: 0,
+          zIndex: nextZIndex,
+          shapeType: 'line',
+          strokeWidth: 0.3,
+          strokeColor: '#000000',
+        } as ShapeElement;
+        break;
+
       default:
         return;
+    }
+
+    if (customProps) {
+      newElem = { ...newElem, ...customProps } as CanvasElement;
     }
 
     const updatedElements = [...template.elements, newElem];
@@ -344,7 +382,7 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
   },
 
   duplicateElement: (id) => {
-    const { template, addElement } = get();
+    const { template } = get();
     const elem = template.elements.find((e) => e.id === id);
     if (!elem) return;
 

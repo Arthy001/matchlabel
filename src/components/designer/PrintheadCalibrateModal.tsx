@@ -5,11 +5,8 @@ import { useDesignerStore } from '@/store/designer-store';
 import { PrintClient } from '@/lib/print-client';
 import {
   X,
-  Sliders,
-  Printer,
   Flame,
   CheckCircle2,
-  AlertCircle,
   RotateCcw,
   Zap,
 } from 'lucide-react';
@@ -43,8 +40,8 @@ export const PrintheadCalibrateModal: React.FC<PrintheadCalibrateModalProps> = (
     updateTemplateMetadata({ darkness });
 
     // Construct ZPL Calibration stream
-    // ~SD[darkness] ^MD[mediaDarkness] ^LT[topShift] ^LS[leftShift]
-    const zplCalibration = `^XA~SD${darkness}^MD${mediaDarkness}^LT${labelTopShift}^LS${labelLeftShift}^XZ`;
+    // ~SD[darkness] ^MD[mediaDarkness] ^LT[topShift] ^LS[leftShift] ~TA[tearOff]
+    const zplCalibration = `^XA~SD${darkness}^MD${mediaDarkness}^LT${labelTopShift}^LS${labelLeftShift}~TA${tearOffOffset}^XZ`;
 
     const res = await PrintClient.sendPrintJob(zplCalibration, {
       printerType: 'network',

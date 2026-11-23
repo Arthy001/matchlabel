@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
-import { TextElement, BarcodeElement } from '@/types/label';
+import { TextElement } from '@/types/label';
 import {
   Type,
   Barcode,
@@ -21,10 +21,7 @@ import {
   Trash2,
   FileCode,
   Printer,
-  Radio,
   RotateCw,
-  Plus,
-  Minus as MinusIcon,
   Undo2,
   Redo2,
   Flame,

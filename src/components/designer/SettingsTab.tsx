@@ -1,31 +1,43 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
-import { PrintClient, AgentStatus } from '@/lib/print-client';
-import { Sliders, Printer, Network, Usb, CheckCircle2, ShieldCheck, RefreshCw, AlertCircle } from 'lucide-react';
+import { PrintClient, AgentStatus, PrinterInfo } from '@/lib/print-client';
+import { Sliders, ShieldCheck, RefreshCw, Network, Usb, Printer } from 'lucide-react';
 
 export const SettingsTab: React.FC = () => {
   const { template, updateTemplateMetadata } = useDesignerStore();
   const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
   const [isChecking, setIsChecking] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
-  const [printersList, setPrintersList] = useState<any[]>([]);
+  const [printersList, setPrintersList] = useState<PrinterInfo[]>([]);
 
-  const checkStatus = async () => {
+  const checkStatus = useCallback(async () => {
     setIsChecking(true);
     setTestResult(null);
-    const status = await PrintClient.checkHealth();
-    setAgentStatus(status);
-    if (status.online) {
-      const printers = await PrintClient.getPrinters();
-      setPrintersList(printers);
+    try {
+      const status = await PrintClient.checkHealth();
+      setAgentStatus(status);
+      if (status.online) {
+        const printers = await PrintClient.getPrinters();
+        setPrintersList(printers);
+      }
+    } finally {
+      setIsChecking(false);
     }
-    setIsChecking(false);
-  };
+  }, []);
 
   useEffect(() => {
-    checkStatus();
+    let isMounted = true;
+    PrintClient.checkHealth().then(async (status) => {
+      if (!isMounted) return;
+      setAgentStatus(status);
+      if (status.online) {
+        const printers = await PrintClient.getPrinters();
+        if (isMounted) setPrintersList(printers);
+      }
+    });
+    return () => { isMounted = false; };
   }, []);
 
   const handleTestPing = async () => {

@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  BookOpen,
   Search,
   Layers,
   Barcode,
@@ -13,7 +12,6 @@ import {
   Code2,
   Check,
   Copy,
-  ExternalLink,
   ChevronRight,
   Lightbulb,
   AlertTriangle,
@@ -236,7 +234,7 @@ export const GuideTab: React.FC = () => {
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
               <h3 className="font-semibold text-emerald-400 text-sm">การนำเข้าไฟล์ Excel (.xlsx / .csv)</h3>
               <p className="text-slate-300">
-                ไปที่แท็บ <strong>"Data / Excel"</strong> ด้านบน แล้วกดปุ่ม <strong>"Import Excel / CSV"</strong> ระบบจะโหลดคอลัมน์ทั้งหมดเข้ามาในตาราง จากนั้นท่านสามารถเลือกผูกคอลัมน์ เช่น <code>Tracking_No</code> เข้ากับบาร์โค้ด หรือ <code>EPC_Hex</code> เข้ากับชิป RFID ได้ทันที
+                ไปที่แท็บ <strong>&quot;Data / Excel&quot;</strong> ด้านบน แล้วกดปุ่ม <strong>&quot;Import Excel / CSV&quot;</strong> ระบบจะโหลดคอลัมน์ทั้งหมดเข้ามาในตาราง จากนั้นท่านสามารถเลือกผูกคอลัมน์ เช่น <code>Tracking_No</code> เข้ากับบาร์โค้ด หรือ <code>EPC_Hex</code> เข้ากับชิป RFID ได้ทันที
               </p>
             </div>
 

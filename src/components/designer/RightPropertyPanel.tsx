@@ -3,10 +3,8 @@
 import React from 'react';
 import { useDesignerStore } from '@/store/designer-store';
 import {
-  CanvasElement,
   TextElement,
   BarcodeElement,
-  ShapeElement,
   Dpi,
   BarcodeType,
 } from '@/types/label';
@@ -15,17 +13,8 @@ import {
   Type,
   Barcode,
   Square,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  Bold,
-  Italic,
   Radio,
-  HelpCircle,
-  Hash,
   Move,
-  Maximize,
-  RotateCw,
 } from 'lucide-react';
 
 export const RightPropertyPanel: React.FC = () => {
@@ -180,7 +169,7 @@ export const RightPropertyPanel: React.FC = () => {
                   <select
                     value={(selectedElem as TextElement).zplFont || '0'}
                     onChange={(e) =>
-                      updateElement(selectedElem.id, { zplFont: e.target.value as any })
+                      updateElement(selectedElem.id, { zplFont: e.target.value as TextElement['zplFont'] })
                     }
                     className="w-full bg-[#121214] border border-[#27272A] rounded px-2 py-1 text-xs text-white focus:outline-none mt-1"
                   >

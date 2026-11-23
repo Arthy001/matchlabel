@@ -2,17 +2,11 @@
 
 import React, { useState } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
-import { BarcodeElement } from '@/types/label';
 import {
   X,
   Barcode,
   Plus,
   Trash2,
-  Sparkles,
-  Check,
-  Info,
-  Layers,
-  ArrowRight,
 } from 'lucide-react';
 
 interface GS1WizardModalProps {
@@ -82,8 +76,27 @@ export const GS1WizardModal: React.FC<GS1WizardModalProps> = ({ isOpen, onClose 
   const zplGs1Payload = `>8${fields.map((f) => `${f.ai}${f.value}`).join('')}`;
 
   const handleInsertToCanvas = () => {
-    addElement('barcode');
-    // The newly created element is the last element
+    if (barcodeType === 'code128') {
+      addElement('barcode', {
+        name: 'GS1-128 Barcode',
+        barcodeType: 'code128',
+        data: zplGs1Payload,
+        altText: humanReadable,
+        width: Math.min(template.width - 10, 80),
+        height: 20,
+        showText: true,
+      });
+    } else {
+      addElement('datamatrix', {
+        name: 'GS1 DataMatrix',
+        barcodeType: 'datamatrix',
+        data: zplGs1Payload,
+        altText: humanReadable,
+        width: 25,
+        height: 25,
+        showText: false,
+      });
+    }
     onClose();
   };
 

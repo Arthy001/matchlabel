@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { useDesignerStore } from '@/store/designer-store';
-import { Radio, Shield, Zap, RefreshCw, Cpu, CheckCircle2, AlertCircle } from 'lucide-react';
+import { RfidConfig } from '@/types/label';
+import { Radio, Shield, Zap, RefreshCw, Cpu } from 'lucide-react';
 
 export const RfidTab: React.FC = () => {
   const { template, updateRfidConfig } = useDesignerStore();
@@ -154,7 +155,7 @@ export const RfidTab: React.FC = () => {
                 <label className="text-xs text-slate-400 font-medium">Antenna Selection</label>
                 <select
                   value={rfid.antennaPort}
-                  onChange={(e) => updateRfidConfig({ antennaPort: parseInt(e.target.value, 10) as any })}
+                  onChange={(e) => updateRfidConfig({ antennaPort: parseInt(e.target.value, 10) as 1 | 2 })}
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none mt-1"
                 >
                   <option value="1">Port 1 (Default Internal)</option>
@@ -199,7 +200,7 @@ export const RfidTab: React.FC = () => {
                 <label className="text-xs text-slate-400 font-medium">Memory Segment</label>
                 <select
                   value={rfid.lockMemoryBank || 'None'}
-                  onChange={(e) => updateRfidConfig({ lockMemoryBank: e.target.value as any })}
+                  onChange={(e) => updateRfidConfig({ lockMemoryBank: e.target.value as RfidConfig['lockMemoryBank'] })}
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none mt-1"
                 >
                   <option value="None">None</option>
@@ -214,7 +215,7 @@ export const RfidTab: React.FC = () => {
                 <label className="text-xs text-slate-400 font-medium">Lock Style</label>
                 <select
                   value={rfid.lockType || 'U'}
-                  onChange={(e) => updateRfidConfig({ lockType: e.target.value as any })}
+                  onChange={(e) => updateRfidConfig({ lockType: e.target.value as RfidConfig['lockType'] })}
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none mt-1"
                 >
                   <option value="U">Unlocked (U)</option>
@@ -252,7 +253,7 @@ export const RfidTab: React.FC = () => {
               <label className="text-xs text-slate-400 font-medium">Action on Encoding Error</label>
               <select
                 value={rfid.errorAction}
-                onChange={(e) => updateRfidConfig({ errorAction: e.target.value as any })}
+                onChange={(e) => updateRfidConfig({ errorAction: e.target.value as RfidConfig['errorAction'] })}
                 className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none mt-1"
               >
                 <option value="N">Discard & Void Label (Continue next)</option>

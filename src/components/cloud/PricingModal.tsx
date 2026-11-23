@@ -5,14 +5,9 @@ import { SAAS_PLANS, PlanTier, LicensingEngine, LicenseToken } from '@/lib/licen
 import {
   X,
   Check,
-  Zap,
   ShieldCheck,
-  Radio,
-  Printer,
-  Sparkles,
   CreditCard,
   KeyRound,
-  CheckCircle2,
 } from 'lucide-react';
 
 interface PricingModalProps {
@@ -22,7 +17,6 @@ interface PricingModalProps {
 
 export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) => {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
-  const [activePlan, setActivePlan] = useState<PlanTier>('industrial');
   const [isProcessing, setIsProcessing] = useState(false);
   const [successLicense, setSuccessLicense] = useState<LicenseToken | null>(null);
 
@@ -32,7 +26,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({ isOpen, onClose }) =
     setIsProcessing(true);
 
     setTimeout(() => {
-      const generatedKey = LicensingEngine.generateKey(tier, 'My Logistics Co.');
+      const generatedKey = LicensingEngine.generateKey(tier);
       const now = new Date();
       const expiry = new Date();
       expiry.setDate(expiry.getDate() + (billingCycle === 'annual' ? 365 : 30));

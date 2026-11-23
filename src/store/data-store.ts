@@ -175,10 +175,11 @@ export const useDataStore = create<DataState>((set, get) => ({
 
       return {
         success: true,
-        message: `Imported ${rows.length} records from Excel sheet "${firstSheetName}" successfully!`,
+        message: `Imported ${rows.length} records from Excel sheet '${firstSheetName}' successfully!`,
       };
-    } catch (e: any) {
-      return { success: false, message: `Import failed: ${e.message}` };
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return { success: false, message: `Import failed: ${msg}` };
     }
   },
 }));

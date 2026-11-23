@@ -5,6 +5,7 @@ import { useDesignerStore } from '@/store/designer-store';
 import { useDataStore } from '@/store/data-store';
 import { DataInterpolator } from '@/lib/data-interpolator';
 import { CanvasElement, TextElement, BarcodeElement, ShapeElement } from '@/types/label';
+import { BarcodeRenderer } from './BarcodeRenderer';
 
 const SCREEN_PIXELS_PER_MM = 3.7795; // 96 DPI standard scale
 
@@ -211,7 +212,6 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
   };
 
   // Generate Metric Ruler Ticks (every 1mm, 5mm, 10mm)
-  const maxRulerMm = Math.max(template.width, template.height) + 20;
   const rulerTicksX = Array.from({ length: Math.ceil(template.width / 10) + 2 });
   const rulerTicksY = Array.from({ length: Math.ceil(template.height / 10) + 2 });
 
@@ -387,47 +387,22 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
                       </div>
                     )}
 
-                    {/* 2. 1D Barcode Rendering (Code 128 / EAN) */}
-                    {elem.type === 'barcode' && (
-                      <div className="w-full h-full flex flex-col items-center justify-between p-0.5 bg-white">
-                        <div className="w-full flex-1 flex items-center justify-center space-x-[1.5px] overflow-hidden">
-                          {Array.from({ length: 36 }).map((_, i) => (
-                            <div
-                              key={i}
-                              className="h-full bg-black"
-                              style={{
-                                width: `${(i % 5 === 0 ? 3 : i % 2 === 0 ? 1 : 2) * zoom}px`,
-                              }}
-                            />
-                          ))}
-                        </div>
-                        {(elem as BarcodeElement).showText && (
-                          <span
-                            className="font-mono tracking-widest text-black mt-0.5 leading-none"
-                            style={{ fontSize: `${9 * zoom}px` }}
-                          >
-                            {DataInterpolator.interpolate((elem as BarcodeElement).data, activeRow, previewRowIndex, serializer)}
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* 3. 2D QR Code Rendering */}
-                    {elem.type === 'qrcode' && (
-                      <div className="w-full h-full flex items-center justify-center p-0.5 bg-white">
-                        <div className="w-full h-full grid grid-cols-7 gap-[1px] bg-white p-0.5">
-                          {Array.from({ length: 49 }).map((_, i) => (
-                            <div
-                              key={i}
-                              className={`${
-                                i === 0 || i === 6 || i === 42 || i === 48 || i % 3 === 0 || i % 5 === 0
-                                  ? 'bg-black'
-                                  : 'bg-white'
-                              } rounded-[0.5px]`}
-                            />
-                          ))}
-                        </div>
-                      </div>
+                    {/* 2. Real Barcode & QR Code Rendering (bwip-js) */}
+                    {(elem.type === 'barcode' || elem.type === 'qrcode' || elem.type === 'datamatrix') && (
+                      <BarcodeRenderer
+                        barcodeType={
+                          (elem as BarcodeElement).barcodeType ||
+                          (elem.type === 'qrcode' ? 'qrcode' : elem.type === 'datamatrix' ? 'datamatrix' : 'code128')
+                        }
+                        data={DataInterpolator.interpolate((elem as BarcodeElement).data, activeRow, previewRowIndex, serializer)}
+                        showText={(elem as BarcodeElement).showText}
+                        altText={
+                          (elem as BarcodeElement).altText
+                            ? DataInterpolator.interpolate((elem as BarcodeElement).altText || '', activeRow, previewRowIndex, serializer)
+                            : undefined
+                        }
+                        zoom={zoom}
+                      />
                     )}
 
                     {/* 4. Shapes Rendering */}

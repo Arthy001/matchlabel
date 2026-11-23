@@ -15,22 +15,17 @@ import {
   Printer,
   Check,
   Copy,
-  Trash2,
   Play,
   CheckCircle2,
-  FileCode,
-  Layers,
 } from 'lucide-react';
 
 export const DataTab: React.FC = () => {
   const {
     datasets,
     activeDatasetId,
-    setActiveDatasetId,
     previewRowIndex,
     setPreviewRowIndex,
     importFile,
-    deleteDataset,
     serializer,
     updateSerializer,
   } = useDataStore();
