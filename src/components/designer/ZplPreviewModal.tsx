@@ -1,10 +1,24 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
+import { useAuditStore } from '@/store/audit-store';
 import { ZplCompiler } from '@/lib/zpl-compiler';
 import { PrintClient } from '@/lib/print-client';
-import { X, Copy, Check, Printer, Download, Terminal, CheckCircle2, AlertCircle, Radio } from 'lucide-react';
+import {
+  X,
+  Copy,
+  Check,
+  Printer,
+  Download,
+  Terminal,
+  CheckCircle2,
+  AlertCircle,
+  Radio,
+  Eye,
+  RefreshCw,
+  Loader2,
+} from 'lucide-react';
 
 interface ZplPreviewModalProps {
   isOpen: boolean;
@@ -13,14 +27,54 @@ interface ZplPreviewModalProps {
 
 export const ZplPreviewModal: React.FC<ZplPreviewModalProps> = ({ isOpen, onClose }) => {
   const { template } = useDesignerStore();
-  const [quantity, setQuantity] = useState(1);
-  const [copied, setCopied] = useState(false);
-  const [isSending, setIsSending] = useState(false);
+  const { addLog } = useAuditStore();
+  const [activeTab, setActiveTab] = useState<'code' | 'visual'>('code');
+  const [quantity, setQuantity] = useState<number>(1);
+  const [copied, setCopied] = useState<boolean>(false);
+  const [isSending, setIsSending] = useState<boolean>(false);
   const [statusResult, setStatusResult] = useState<{ success: boolean; message: string } | null>(null);
 
-  if (!isOpen) return null;
+  // Labelary Visual Render state
+  const [visualImageUrl, setVisualImageUrl] = useState<string | null>(null);
+  const [isLoadingVisual, setIsLoadingVisual] = useState<boolean>(false);
+  const [visualError, setVisualError] = useState<string | null>(null);
 
-  const zplCode = ZplCompiler.compile(template, { quantity });
+  const zplCode = isOpen ? ZplCompiler.compile(template, { quantity }) : '';
+
+  const fetchVisualPreview = useCallback(async () => {
+    if (!zplCode) return;
+    setIsLoadingVisual(true);
+    setVisualError(null);
+
+    const dpmm = template.dpi === 600 ? '24dpmm' : template.dpi === 300 ? '12dpmm' : '8dpmm';
+    const widthInches = (template.width / 25.4).toFixed(2);
+    const heightInches = (template.height / 25.4).toFixed(2);
+    const endpoint = `https://api.labelary.com/v1/printers/${dpmm}/labels/${widthInches}x${heightInches}/0/`;
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Accept: 'image/png',
+        },
+        body: zplCode,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Labelary service responded with HTTP ${response.status}`);
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      setVisualImageUrl(objectUrl);
+    } catch (err) {
+      setVisualError(`Unable to render visual preview via Labelary: ${String(err)}`);
+    } finally {
+      setIsLoadingVisual(false);
+    }
+  }, [template, zplCode]);
+
+  if (!isOpen) return null;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(zplCode);
@@ -50,6 +104,16 @@ export const ZplPreviewModal: React.FC<ZplPreviewModalProps> = ({ isOpen, onClos
       quantity,
     });
 
+    addLog({
+      templateName: template.name,
+      printerTarget: '192.168.1.150:9100',
+      channel: 'NETWORK',
+      quantity,
+      status: res.success ? (res.simulated ? 'SIMULATED' : 'SUCCESS') : 'FAILED',
+      message: res.message,
+      zplBytes: zplCode.length,
+    });
+
     setStatusResult({
       success: res.success,
       message: res.message,
@@ -59,12 +123,14 @@ export const ZplPreviewModal: React.FC<ZplPreviewModalProps> = ({ isOpen, onClos
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 select-none font-sans">
-      <div className="bg-[#18181B] border border-[#27272A] rounded-xl w-full max-w-3xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden text-[#D4D4D8] animate-in fade-in zoom-in-95 duration-100">
+      <div className="bg-[#18181B] border border-[#27272A] rounded-xl w-full max-w-3xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden text-[#D4D4D8] animate-in fade-in zoom-in-95 duration-100">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#27272A] bg-[#121214]">
-          <div className="flex items-center space-x-2">
-            <Terminal className="w-4 h-4 text-emerald-400" />
-            <h3 className="font-semibold text-white text-sm">ZPL-II Command Stream & Direct Print Dispatch</h3>
+          <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-2">
+              <Terminal className="w-4 h-4 text-emerald-400" />
+              <h3 className="font-semibold text-white text-sm">ZPL-II Command & Visual Verification</h3>
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -74,29 +140,102 @@ export const ZplPreviewModal: React.FC<ZplPreviewModalProps> = ({ isOpen, onClos
           </button>
         </div>
 
-        {/* Body / Code View */}
+        {/* Tab Switcher: Code vs Visual */}
+        <div className="flex border-b border-[#27272A] bg-[#141416] px-5 pt-2 gap-2 text-xs font-medium">
+          <button
+            type="button"
+            onClick={() => setActiveTab('code')}
+            className={`pb-2.5 px-3 border-b-2 flex items-center space-x-1.5 transition-colors ${
+              activeTab === 'code'
+                ? 'border-emerald-500 text-white'
+                : 'border-transparent text-[#71717A] hover:text-[#D4D4D8]'
+            }`}
+          >
+            <Terminal className="w-3.5 h-3.5" />
+            <span>Raw ZPL-II Code</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('visual');
+              if (!visualImageUrl) fetchVisualPreview();
+            }}
+            className={`pb-2.5 px-3 border-b-2 flex items-center space-x-1.5 transition-colors ${
+              activeTab === 'visual'
+                ? 'border-emerald-500 text-white'
+                : 'border-transparent text-[#71717A] hover:text-[#D4D4D8]'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5 text-blue-400" />
+            <span>Visual Thermal Simulation (Labelary)</span>
+          </button>
+        </div>
+
+        {/* Body */}
         <div className="flex-1 p-5 overflow-y-auto space-y-3 font-mono text-xs">
-          <div className="relative">
-            <pre className="bg-[#121214] p-4 rounded-lg border border-[#27272A] text-emerald-400 overflow-x-auto leading-relaxed max-h-80 select-text">
-              {zplCode}
-            </pre>
-            <div className="absolute top-2.5 right-2.5 flex items-center space-x-1.5">
-              <button
-                onClick={handleCopy}
-                className="flex items-center space-x-1 px-2.5 py-1 bg-[#27272A] hover:bg-[#3F3F46] text-[#E4E4E7] border border-[#3F3F46] rounded text-[11px] font-sans transition-colors"
-              >
-                {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                <span>{copied ? 'Copied' : 'Copy'}</span>
-              </button>
-              <button
-                onClick={handleDownloadFile}
-                className="flex items-center space-x-1 px-2.5 py-1 bg-[#27272A] hover:bg-[#3F3F46] text-[#E4E4E7] border border-[#3F3F46] rounded text-[11px] font-sans transition-colors"
-              >
-                <Download className="w-3 h-3" />
-                <span>.ZPL</span>
-              </button>
+          {activeTab === 'code' ? (
+            <div className="relative">
+              <pre className="bg-[#121214] p-4 rounded-lg border border-[#27272A] text-emerald-400 overflow-x-auto leading-relaxed max-h-80 select-text">
+                {zplCode}
+              </pre>
+              <div className="absolute top-2.5 right-2.5 flex items-center space-x-1.5 font-sans">
+                <button
+                  onClick={handleCopy}
+                  className="flex items-center space-x-1 px-2.5 py-1 bg-[#27272A] hover:bg-[#3F3F46] text-[#E4E4E7] border border-[#3F3F46] rounded text-[11px] transition-colors"
+                >
+                  {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                </button>
+                <button
+                  onClick={handleDownloadFile}
+                  className="flex items-center space-x-1 px-2.5 py-1 bg-[#27272A] hover:bg-[#3F3F46] text-[#E4E4E7] border border-[#3F3F46] rounded text-[11px] transition-colors"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>.ZPL</span>
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="bg-[#121214] p-6 rounded-lg border border-[#27272A] flex flex-col items-center justify-center min-h-[260px] relative">
+              <div className="absolute top-2.5 right-2.5 font-sans">
+                <button
+                  onClick={fetchVisualPreview}
+                  disabled={isLoadingVisual}
+                  className="flex items-center space-x-1 px-2.5 py-1 bg-[#27272A] hover:bg-[#3F3F46] text-[#E4E4E7] border border-[#3F3F46] rounded text-[11px] transition-colors disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isLoadingVisual ? 'animate-spin' : ''}`} />
+                  <span>Re-render</span>
+                </button>
+              </div>
+
+              {isLoadingVisual ? (
+                <div className="flex flex-col items-center justify-center py-12 space-y-2 font-sans text-[#A1A1AA]">
+                  <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+                  <span>Simulating print head from ZPL-II commands...</span>
+                </div>
+              ) : visualImageUrl ? (
+                <div className="flex flex-col items-center space-y-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={visualImageUrl}
+                    alt="Labelary Visual Render"
+                    className="max-h-72 max-w-full object-contain rounded shadow-lg border border-slate-700 bg-white"
+                  />
+                  <span className="text-[10px] text-[#71717A] font-mono">
+                    Rendered via Labelary Engine ({template.dpi} DPI / {template.width}×{template.height} mm)
+                  </span>
+                </div>
+              ) : visualError ? (
+                <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-300 text-xs font-sans text-center max-w-md">
+                  <AlertCircle className="w-5 h-5 mx-auto mb-1 text-amber-400" />
+                  <div>{visualError}</div>
+                  <div className="text-[10px] text-[#A1A1AA] mt-1">
+                    Check internet connectivity to api.labelary.com or verify ZPL syntax.
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
 
           {/* Quantity & Print details */}
           <div className="flex items-center justify-between bg-[#121214] p-3.5 rounded-lg border border-[#27272A] font-sans text-xs">
@@ -118,7 +257,7 @@ export const ZplPreviewModal: React.FC<ZplPreviewModalProps> = ({ isOpen, onClos
               {template.rfidConfig.enabled && (
                 <span className="flex items-center space-x-1 text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
                   <Radio className="w-3 h-3" />
-                  <span>RFID EPC Active</span>
+                  <span>RFID Active</span>
                 </span>
               )}
             </div>

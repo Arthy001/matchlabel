@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
 import {
   TextElement,
@@ -19,18 +19,43 @@ import {
   Image as ImageIcon,
   Radio,
   Move,
+  Layers,
+  Lock,
+  Unlock,
+  Eye,
+  EyeOff,
+  ChevronUp,
+  ChevronDown,
+  Trash2,
+  Copy,
+  ArrowUpToLine,
+  ArrowDownToLine,
+  QrCode,
+  Circle,
+  Minus,
 } from 'lucide-react';
 
 export const RightPropertyPanel: React.FC = () => {
+  const [panelView, setPanelView] = useState<'properties' | 'layers'>('properties');
   const {
     template,
     selectedElementId,
+    setSelectedElementId,
     updateElement,
+    deleteElement,
+    duplicateElement,
+    bringForward,
+    sendBackward,
+    bringToFront,
+    sendToBack,
+    toggleLock,
+    toggleVisibility,
     updateTemplateMetadata,
     updateRfidConfig,
   } = useDesignerStore();
 
   const selectedElem = template.elements.find((el) => el.id === selectedElementId);
+  const sortedLayers = [...template.elements].sort((a, b) => b.zIndex - a.zIndex);
 
   const handleImagePropertyChange = async (updates: Partial<ImageElement>) => {
     if (!selectedElem || selectedElem.type !== 'image') return;
@@ -69,7 +94,181 @@ export const RightPropertyPanel: React.FC = () => {
 
   return (
     <aside className="w-72 bg-[#18181B] border-l border-[#27272A] text-[#D4D4D8] flex flex-col shrink-0 select-none overflow-y-auto font-sans text-xs">
-      {selectedElem ? (
+      {/* Top Tab Switcher */}
+      <div className="flex border-b border-[#27272A] bg-[#141416] p-1 gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={() => setPanelView('properties')}
+          className={`flex-1 py-1.5 rounded text-[11px] font-medium transition-colors flex items-center justify-center space-x-1.5 ${
+            panelView === 'properties'
+              ? 'bg-[#27272A] text-white shadow-xs'
+              : 'text-[#71717A] hover:text-[#D4D4D8]'
+          }`}
+        >
+          <Sliders className="w-3.5 h-3.5 text-emerald-400" />
+          <span>Properties</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelView('layers')}
+          className={`flex-1 py-1.5 rounded text-[11px] font-medium transition-colors flex items-center justify-center space-x-1.5 ${
+            panelView === 'layers'
+              ? 'bg-[#27272A] text-white shadow-xs'
+              : 'text-[#71717A] hover:text-[#D4D4D8]'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5 text-blue-400" />
+          <span>Layers</span>
+          <span className="text-[10px] bg-[#18181B] border border-[#3F3F46] px-1 rounded-full font-mono text-[#A1A1AA]">
+            {template.elements.length}
+          </span>
+        </button>
+      </div>
+
+      {panelView === 'layers' ? (
+        <div className="p-3.5 space-y-3">
+          <div className="flex items-center justify-between border-b border-[#27272A] pb-2.5">
+            <div className="flex items-center space-x-2">
+              <Layers className="w-4 h-4 text-emerald-400" />
+              <span className="font-semibold text-white tracking-tight">Layers & Z-Index</span>
+            </div>
+            <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#27272A] text-[#A1A1AA] rounded border border-[#3F3F46]">
+              {template.elements.length} items
+            </span>
+          </div>
+
+          {/* Quick Actions for Selected Layer */}
+          {selectedElem && (
+            <div className="flex items-center justify-between bg-[#121214] border border-[#27272A] rounded p-1.5 text-[#A1A1AA]">
+              <span className="text-[10px] truncate max-w-[90px] text-emerald-400 font-medium">
+                {selectedElem.name}
+              </span>
+              <div className="flex items-center space-x-0.5">
+                <button
+                  type="button"
+                  onClick={() => bringToFront(selectedElem.id)}
+                  title="Bring to Front"
+                  className="p-1 hover:text-white hover:bg-[#27272A] rounded"
+                >
+                  <ArrowUpToLine className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => bringForward(selectedElem.id)}
+                  title="Bring Forward"
+                  className="p-1 hover:text-white hover:bg-[#27272A] rounded"
+                >
+                  <ChevronUp className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendBackward(selectedElem.id)}
+                  title="Send Backward"
+                  className="p-1 hover:text-white hover:bg-[#27272A] rounded"
+                >
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => sendToBack(selectedElem.id)}
+                  title="Send to Back"
+                  className="p-1 hover:text-white hover:bg-[#27272A] rounded"
+                >
+                  <ArrowDownToLine className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => duplicateElement(selectedElem.id)}
+                  title="Duplicate"
+                  className="p-1 hover:text-white hover:bg-[#27272A] rounded"
+                >
+                  <Copy className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Layers List (Sorted top to bottom by zIndex) */}
+          <div className="space-y-1">
+            {sortedLayers.map((el) => {
+              const isSelected = el.id === selectedElementId;
+              return (
+                <div
+                  key={el.id}
+                  onClick={() => setSelectedElementId(el.id)}
+                  className={`flex items-center justify-between px-2.5 py-2 rounded cursor-pointer transition-colors border ${
+                    isSelected
+                      ? 'bg-[#27272A] border-emerald-500/60 text-white'
+                      : 'bg-[#121214] border-[#27272A] text-[#A1A1AA] hover:text-[#D4D4D8] hover:border-[#3F3F46]'
+                  } ${el.hidden ? 'opacity-40' : ''}`}
+                >
+                  <div className="flex items-center space-x-2 min-w-0 flex-1 mr-2">
+                    {el.type === 'text' && <Type className="w-3.5 h-3.5 text-blue-400 shrink-0" />}
+                    {el.type === 'barcode' && <Barcode className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                    {el.type === 'qrcode' && <QrCode className="w-3.5 h-3.5 text-purple-400 shrink-0" />}
+                    {el.type === 'rect' && <Square className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                    {el.type === 'circle' && <Circle className="w-3.5 h-3.5 text-pink-400 shrink-0" />}
+                    {el.type === 'line' && <Minus className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+                    {el.type === 'image' && <ImageIcon className="w-3.5 h-3.5 text-orange-400 shrink-0" />}
+                    <span className="text-[11px] font-medium truncate">{el.name}</span>
+                  </div>
+
+                  <div className="flex items-center space-x-1 shrink-0">
+                    {/* Visibility */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleVisibility(el.id);
+                      }}
+                      title={el.hidden ? 'Show element' : 'Hide element'}
+                      className={`p-1 rounded hover:bg-[#3F3F46] transition-colors ${
+                        el.hidden ? 'text-red-400' : 'text-[#71717A] hover:text-white'
+                      }`}
+                    >
+                      {el.hidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                    </button>
+
+                    {/* Lock */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleLock(el.id);
+                      }}
+                      title={el.locked ? 'Unlock element' : 'Lock element'}
+                      className={`p-1 rounded hover:bg-[#3F3F46] transition-colors ${
+                        el.locked ? 'text-amber-400' : 'text-[#71717A] hover:text-white'
+                      }`}
+                    >
+                      {el.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                    </button>
+
+                    {/* Delete */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteElement(el.id);
+                      }}
+                      title="Delete element"
+                      className="p-1 rounded hover:bg-red-500/20 text-[#71717A] hover:text-red-400 transition-colors"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+
+            {template.elements.length === 0 && (
+              <div className="text-center py-8 text-[#71717A] font-sans text-xs">
+                No elements on canvas
+              </div>
+            )}
+          </div>
+        </div>
+      ) : selectedElem ? (
         <div className="p-3.5 space-y-4">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-[#27272A] pb-2.5">
@@ -80,9 +279,44 @@ export const RightPropertyPanel: React.FC = () => {
               {selectedElem.type === 'image' && <ImageIcon className="w-4 h-4 text-orange-400" />}
               <span className="font-semibold text-white tracking-tight">{selectedElem.name}</span>
             </div>
-            <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 bg-[#27272A] text-[#A1A1AA] rounded border border-[#3F3F46]">
-              {selectedElem.type}
-            </span>
+            <div className="flex items-center space-x-1">
+              <button
+                type="button"
+                onClick={() => toggleVisibility(selectedElem.id)}
+                title={selectedElem.hidden ? 'Show element' : 'Hide element'}
+                className={`p-1 rounded hover:bg-[#27272A] transition-colors ${
+                  selectedElem.hidden ? 'text-red-400' : 'text-[#71717A] hover:text-white'
+                }`}
+              >
+                {selectedElem.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleLock(selectedElem.id)}
+                title={selectedElem.locked ? 'Unlock element' : 'Lock element'}
+                className={`p-1 rounded hover:bg-[#27272A] transition-colors ${
+                  selectedElem.locked ? 'text-amber-400' : 'text-[#71717A] hover:text-white'
+                }`}
+              >
+                {selectedElem.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => duplicateElement(selectedElem.id)}
+                title="Duplicate element"
+                className="p-1 rounded hover:bg-[#27272A] text-[#71717A] hover:text-white transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteElement(selectedElem.id)}
+                title="Delete element"
+                className="p-1 rounded hover:bg-red-500/20 text-[#71717A] hover:text-red-400 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
 
           {/* Transform & Geometry (Metric mm) */}
@@ -376,6 +610,52 @@ export const RightPropertyPanel: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Layer Stacking & Order */}
+          <div className="border-t border-[#27272A] pt-3">
+            <span className="text-[11px] font-semibold text-[#A1A1AA] uppercase tracking-wider flex items-center space-x-1 mb-2">
+              <Layers className="w-3 h-3 text-emerald-400" />
+              <span>Layer Order & Z-Index</span>
+            </span>
+            <div className="grid grid-cols-4 gap-1">
+              <button
+                type="button"
+                onClick={() => bringToFront(selectedElem.id)}
+                title="Bring to Front"
+                className="p-1.5 bg-[#121214] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded flex flex-col items-center justify-center transition-colors"
+              >
+                <ArrowUpToLine className="w-3.5 h-3.5 mb-0.5 text-blue-400" />
+                <span className="text-[9px]">Front</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => bringForward(selectedElem.id)}
+                title="Bring Forward"
+                className="p-1.5 bg-[#121214] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded flex flex-col items-center justify-center transition-colors"
+              >
+                <ChevronUp className="w-3.5 h-3.5 mb-0.5" />
+                <span className="text-[9px]">Forward</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => sendBackward(selectedElem.id)}
+                title="Send Backward"
+                className="p-1.5 bg-[#121214] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded flex flex-col items-center justify-center transition-colors"
+              >
+                <ChevronDown className="w-3.5 h-3.5 mb-0.5" />
+                <span className="text-[9px]">Backward</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => sendToBack(selectedElem.id)}
+                title="Send to Back"
+                className="p-1.5 bg-[#121214] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded flex flex-col items-center justify-center transition-colors"
+              >
+                <ArrowDownToLine className="w-3.5 h-3.5 mb-0.5 text-amber-400" />
+                <span className="text-[9px]">Back</span>
+              </button>
+            </div>
+          </div>
         </div>
       ) : (
         /* Template & Printer Global Properties */

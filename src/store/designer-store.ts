@@ -145,6 +145,11 @@ interface DesignerState {
   duplicateElement: (id: string) => void;
   bringForward: (id: string) => void;
   sendBackward: (id: string) => void;
+  bringToFront: (id: string) => void;
+  sendToBack: (id: string) => void;
+  toggleLock: (id: string) => void;
+  toggleVisibility: (id: string) => void;
+  reorderElements: (sourceIndex: number, destinationIndex: number) => void;
   alignElement: (id: string, alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom') => void;
   centerOnCanvas: (id: string, axis?: 'horizontal' | 'vertical' | 'both') => void;
 
@@ -436,6 +441,51 @@ export const useDesignerStore = create<DesignerState>()(
     if (elem && elem.zIndex > 1) {
       updateElement(id, { zIndex: elem.zIndex - 1 });
     }
+  },
+
+  bringToFront: (id) => {
+    const { template, updateElement } = get();
+    const maxZ = Math.max(...template.elements.map((e) => e.zIndex), 0);
+    updateElement(id, { zIndex: maxZ + 1 });
+  },
+
+  sendToBack: (id) => {
+    const { template, updateElement } = get();
+    const minZ = Math.min(...template.elements.map((e) => e.zIndex), 1);
+    updateElement(id, { zIndex: Math.max(0, minZ - 1) });
+  },
+
+  toggleLock: (id) => {
+    const { template, updateElement } = get();
+    const elem = template.elements.find((e) => e.id === id);
+    if (elem) {
+      updateElement(id, { locked: !elem.locked });
+    }
+  },
+
+  toggleVisibility: (id) => {
+    const { template, updateElement } = get();
+    const elem = template.elements.find((e) => e.id === id);
+    if (elem) {
+      updateElement(id, { hidden: !elem.hidden });
+    }
+  },
+
+  reorderElements: (sourceIndex, destinationIndex) => {
+    const { template, history, historyIndex } = get();
+    const elements = [...template.elements];
+    const [moved] = elements.splice(sourceIndex, 1);
+    elements.splice(destinationIndex, 0, moved);
+
+    const updated = elements.map((elem, idx) => ({
+      ...elem,
+      zIndex: idx + 1,
+    }));
+
+    const updatedTemplate = { ...template, elements: updated, updatedAt: new Date().toISOString() };
+    const newHistory = history.slice(0, historyIndex + 1);
+    newHistory.push(updatedTemplate);
+    set({ template: updatedTemplate, history: newHistory, historyIndex: newHistory.length - 1 });
   },
 
   alignElement: (id, alignment) => {

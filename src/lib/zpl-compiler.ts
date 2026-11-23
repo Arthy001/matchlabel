@@ -48,6 +48,7 @@ export class ZplCompiler {
 
     // 3. Compile Visual Elements
     for (const elem of sortedElements) {
+      if (elem.hidden) continue;
       const elementZpl = this.compileElement(elem, template);
       if (elementZpl) {
         zplLines.push(elementZpl);

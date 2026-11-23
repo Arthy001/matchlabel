@@ -1,11 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useDesignerStore } from '@/store/designer-store';
 import { useDataStore } from '@/store/data-store';
+import { useAuditStore } from '@/store/audit-store';
+import { DataInterpolator } from '@/lib/data-interpolator';
 import { PREBUILT_TEMPLATES } from '@/store/template-store';
 import { ZplCompiler } from '@/lib/zpl-compiler';
 import { PrintClient } from '@/lib/print-client';
+import { BarcodeRenderer } from './BarcodeRenderer';
+import { BarcodeElement } from '@/types/label';
 import {
   Monitor,
   Printer,
@@ -14,51 +18,175 @@ import {
   Minus,
   CheckCircle2,
   Search,
+  ArrowRight,
+  History,
+  Trash2,
+  Wifi,
+  Zap,
+  AlertCircle,
 } from 'lucide-react';
+
+interface PrinterProfile {
+  id: string;
+  name: string;
+  type: 'network' | 'usb';
+  ip?: string;
+  port?: number;
+  usbName?: string;
+}
+
+const PRINTER_PROFILES: PrinterProfile[] = [
+  {
+    id: 'cp30_lan',
+    name: 'Chainway CP30 (LAN Direct)',
+    type: 'network',
+    ip: '192.168.1.150',
+    port: 9100,
+  },
+  {
+    id: 'cp30_usb',
+    name: 'Chainway CP30 (Windows USB Spooler)',
+    type: 'usb',
+    usbName: 'Chainway CP30',
+  },
+  {
+    id: 'zebra_lan',
+    name: 'Zebra ZD421 / ZT411 (LAN 9100)',
+    type: 'network',
+    ip: '192.168.1.151',
+    port: 9100,
+  },
+];
 
 export const PrintStationTab: React.FC = () => {
   const { template, setTemplate } = useDesignerStore();
-  const { datasets, activeDatasetId, previewRowIndex, setPreviewRowIndex } = useDataStore();
+  const { datasets, activeDatasetId, previewRowIndex, setPreviewRowIndex, serializer } = useDataStore();
+  const { logs, addLog, clearLogs } = useAuditStore();
 
+  const [selectedPrinter, setSelectedPrinter] = useState<PrinterProfile>(PRINTER_PROFILES[0]);
+  const [agentOnline, setAgentOnline] = useState<boolean>(false);
   const [quantity, setQuantity] = useState<number>(1);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
   const [printSuccessMsg, setPrintSuccessMsg] = useState<string | null>(null);
+  const [printErrorMsg, setPrintErrorMsg] = useState<string | null>(null);
   const [scanLookupQuery, setScanLookupQuery] = useState<string>('');
+  const [autoPrintOnScan, setAutoPrintOnScan] = useState<boolean>(false);
+
+  const scanInputRef = useRef<HTMLInputElement>(null);
 
   const activeDataset = datasets.find((d) => d.id === activeDatasetId) || datasets[0];
   const activeRow = activeDataset?.rows[previewRowIndex];
 
-  const handleQuickPrint = async () => {
+  // Check agent status on load
+  useEffect(() => {
+    let mounted = true;
+    PrintClient.checkHealth().then((status) => {
+      if (mounted) setAgentOnline(status.online);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Primary barcode in template for live visual preview
+  const primaryBarcodeElem = template.elements.find(
+    (el) => el.type === 'barcode' || el.type === 'qrcode'
+  ) as BarcodeElement | undefined;
+
+  const previewBarcodeValue = primaryBarcodeElem
+    ? DataInterpolator.interpolate(primaryBarcodeElem.data, activeRow, previewRowIndex, serializer)
+    : String(activeRow?.TrackingNo || activeRow?.ItemNo || 'ML-9948201488');
+
+  const executePrint = async (rowIndex: number = previewRowIndex, advance: boolean = false) => {
     setIsPrinting(true);
     setPrintSuccessMsg(null);
+    setPrintErrorMsg(null);
 
-    const zpl = ZplCompiler.compile(template, { quantity });
+    const rowToPrint = activeDataset?.rows[rowIndex];
+    const zpl = rowToPrint
+      ? ZplCompiler.compile(
+          DataInterpolator.interpolateTemplate(template, rowToPrint, rowIndex, serializer),
+          { quantity }
+        )
+      : ZplCompiler.compile(template, { quantity });
 
-    const res = await PrintClient.sendPrintJob(zpl, {
-      printerType: 'network',
-      targetIp: '192.168.1.150',
-      targetPort: 9100,
-      printerName: 'Chainway CP30',
-      quantity,
-    });
+    try {
+      const res = await PrintClient.sendPrintJob(zpl, {
+        printerType: selectedPrinter.type,
+        targetIp: selectedPrinter.ip,
+        targetPort: selectedPrinter.port,
+        printerName: selectedPrinter.usbName || selectedPrinter.name,
+        quantity,
+      });
 
-    setIsPrinting(false);
-    setPrintSuccessMsg(res.message || `Dispatched ${quantity} label(s) to Chainway CP30!`);
-    setTimeout(() => setPrintSuccessMsg(null), 4000);
+      const channel = selectedPrinter.type === 'network' ? 'NETWORK' : 'USB_SPOOLER';
+      const status = res.success ? (res.simulated ? 'SIMULATED' : 'SUCCESS') : 'FAILED';
+      const targetLabel =
+        selectedPrinter.type === 'network'
+          ? `${selectedPrinter.ip}:${selectedPrinter.port}`
+          : selectedPrinter.usbName || 'USB';
+
+      addLog({
+        templateName: template.name,
+        printerTarget: targetLabel,
+        channel,
+        quantity,
+        status,
+        recordSnippet: rowToPrint
+          ? Object.entries(rowToPrint)
+              .slice(0, 2)
+              .map(([k, v]) => `${k}:${v}`)
+              .join(' | ')
+          : undefined,
+        message: res.message,
+        zplBytes: zpl.length,
+      });
+
+      if (res.success) {
+        setPrintSuccessMsg(res.message || `Dispatched ${quantity} label(s) to ${selectedPrinter.name}`);
+        setTimeout(() => setPrintSuccessMsg(null), 4000);
+
+        if (advance && activeDataset && activeDataset.rows.length > 1) {
+          setPreviewRowIndex((rowIndex + 1) % activeDataset.rows.length);
+        }
+      } else {
+        setPrintErrorMsg(res.message || 'Print job failed.');
+      }
+    } catch (err) {
+      const errMsg = String(err);
+      setPrintErrorMsg(errMsg);
+      addLog({
+        templateName: template.name,
+        printerTarget: selectedPrinter.name,
+        channel: selectedPrinter.type === 'network' ? 'NETWORK' : 'USB_SPOOLER',
+        quantity,
+        status: 'FAILED',
+        message: errMsg,
+        zplBytes: zpl.length,
+      });
+    } finally {
+      setIsPrinting(false);
+    }
   };
 
-  const handleScanLookup = (e: React.FormEvent) => {
+  const handleScanLookup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!scanLookupQuery.trim() || !activeDataset) return;
+    const query = scanLookupQuery.trim().toLowerCase();
 
     const foundIdx = activeDataset.rows.findIndex((r) =>
-      Object.values(r).some((val) =>
-        String(val).toLowerCase().includes(scanLookupQuery.toLowerCase())
-      )
+      Object.values(r).some((val) => String(val).toLowerCase().includes(query))
     );
 
     if (foundIdx >= 0) {
       setPreviewRowIndex(foundIdx);
+      if (autoPrintOnScan) {
+        await executePrint(foundIdx, false);
+      }
+      setScanLookupQuery('');
+    } else {
+      setPrintErrorMsg(`No record matching "${scanLookupQuery}" found in active dataset.`);
+      setTimeout(() => setPrintErrorMsg(null), 3500);
     }
   };
 
@@ -76,19 +204,44 @@ export const PrintStationTab: React.FC = () => {
                 <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-mono px-2 py-0.5 rounded border border-emerald-500/30 font-bold">
                   OPERATOR TOUCH STATION
                 </span>
-                <span className="text-xs text-[#71717A]">• Warehouse Production Mode</span>
+                <span className="text-xs text-[#71717A]">• High-Speed Production Mode</span>
               </div>
               <h2 className="text-xl font-bold text-white tracking-tight mt-0.5">
-                MatchLabel High-Speed Print Terminal
+                MatchLabel Industrial Print Terminal
               </h2>
             </div>
           </div>
 
+          {/* Printer Target Selector & Agent Health */}
           <div className="flex items-center space-x-3 bg-[#121214] px-4 py-2 rounded-xl border border-[#27272A]">
-            <div className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse" />
+            <div
+              className={`w-3 h-3 rounded-full ${
+                agentOnline ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+              }`}
+            />
             <div className="text-left">
-              <div className="text-xs font-bold text-white">Chainway CP30</div>
-              <div className="text-[10px] font-mono text-[#71717A]">192.168.1.150:9100 (Online)</div>
+              <div className="flex items-center space-x-2">
+                <select
+                  value={selectedPrinter.id}
+                  onChange={(e) => {
+                    const match = PRINTER_PROFILES.find((p) => p.id === e.target.value);
+                    if (match) setSelectedPrinter(match);
+                  }}
+                  className="bg-transparent text-xs font-bold text-white border-0 focus:outline-none cursor-pointer"
+                >
+                  {PRINTER_PROFILES.map((p) => (
+                    <option key={p.id} value={p.id} className="bg-[#18181B] text-white">
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="text-[10px] font-mono text-[#71717A] flex items-center space-x-1">
+                <Wifi className="w-2.5 h-2.5" />
+                <span>
+                  {agentOnline ? 'Print Agent (127.0.0.1:9191) Online' : 'Agent Standalone'}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -126,24 +279,36 @@ export const PrintStationTab: React.FC = () => {
               </div>
             </div>
 
-            {/* 2. Barcode Scan / Record Lookup */}
+            {/* 2. Barcode Wedge Scanner / Record Lookup */}
             {activeDataset && (
               <div className="bg-[#18181B] border border-[#27272A] rounded-2xl p-5 space-y-3">
                 <div className="flex items-center justify-between border-b border-[#27272A] pb-2.5">
                   <span className="text-xs font-bold text-white uppercase tracking-wider">
-                    2. Scan Barcode / Select Lot Record
+                    2. Barcode Scanner / Lot Lookup
                   </span>
-                  <span className="text-xs font-mono text-[#71717A]">
-                    Record {previewRowIndex + 1} of {activeDataset.rows.length}
-                  </span>
+                  <div className="flex items-center space-x-2">
+                    <label className="text-[11px] text-[#A1A1AA] flex items-center space-x-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoPrintOnScan}
+                        onChange={(e) => setAutoPrintOnScan(e.target.checked)}
+                        className="rounded bg-[#121214] border-[#27272A] text-emerald-600 focus:ring-0"
+                      />
+                      <span>Auto-Print on Scan</span>
+                    </label>
+                    <span className="text-xs font-mono text-[#71717A]">
+                      ({previewRowIndex + 1}/{activeDataset.rows.length})
+                    </span>
+                  </div>
                 </div>
 
                 <form onSubmit={handleScanLookup} className="flex items-center space-x-2">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#71717A]" />
                     <input
+                      ref={scanInputRef}
                       type="text"
-                      placeholder="Scan Tracking No / SKU / Serial barcode..."
+                      placeholder="Scan Tracking No / SKU barcode (Press Enter)..."
                       value={scanLookupQuery}
                       onChange={(e) => setScanLookupQuery(e.target.value)}
                       className="w-full bg-[#121214] border border-[#27272A] rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-[#71717A] focus:outline-none focus:border-emerald-500 font-mono"
@@ -151,7 +316,7 @@ export const PrintStationTab: React.FC = () => {
                   </div>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-[#27272A] hover:bg-[#3F3F46] text-white rounded-xl text-xs font-semibold"
+                    className="px-4 py-2 bg-[#27272A] hover:bg-[#3F3F46] text-white rounded-xl text-xs font-semibold transition-colors"
                   >
                     Lookup
                   </button>
@@ -218,7 +383,7 @@ export const PrintStationTab: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Section: Live Label Card & Big Touch Print Button (5 cols) */}
+          {/* Right Section: Live Label Card & Touch Print Buttons (5 cols) */}
           <div className="lg:col-span-5 space-y-5 flex flex-col justify-between">
             {/* Live Visual Label Preview Card */}
             <div className="bg-[#18181B] border border-[#27272A] rounded-2xl p-5 space-y-3 flex-1 flex flex-col justify-between">
@@ -229,25 +394,32 @@ export const PrintStationTab: React.FC = () => {
                 {template.rfidConfig.enabled && (
                   <span className="flex items-center space-x-1 text-[11px] font-mono text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded border border-purple-500/20">
                     <Radio className="w-3 h-3" />
-                    <span>UHF RFID Auto-Encode</span>
+                    <span>UHF RFID Active</span>
                   </span>
                 )}
               </div>
 
-              {/* Simulated Label Preview Box */}
-              <div className="bg-[#121214] p-6 rounded-xl border border-[#27272A] flex items-center justify-center min-h-[220px]">
-                <div className="bg-white text-black p-4 rounded shadow-2xl w-full max-w-[260px] aspect-[4/3] flex flex-col justify-between border border-slate-300">
-                  <div className="text-[10px] font-bold tracking-tight border-b border-black pb-1 uppercase">
-                    {template.name}
+              {/* Real Barcode & Label Render Box */}
+              <div className="bg-[#121214] p-5 rounded-xl border border-[#27272A] flex items-center justify-center min-h-[220px]">
+                <div className="bg-white text-black p-4 rounded shadow-2xl w-full max-w-[280px] aspect-[4/3] flex flex-col justify-between border border-slate-300">
+                  <div className="flex items-center justify-between border-b border-black pb-1">
+                    <span className="text-[10px] font-bold tracking-tight uppercase truncate">
+                      {template.name}
+                    </span>
+                    <span className="text-[8px] font-mono text-slate-600">{template.dpi} DPI</span>
                   </div>
+
                   <div className="text-center py-2 space-y-1">
-                    <div className="h-8 bg-black w-3/4 mx-auto flex items-center justify-center">
-                      <span className="text-[7px] text-white font-mono tracking-widest">BARCODE 128</span>
-                    </div>
-                    <div className="text-[9px] font-mono font-bold">
-                      {activeRow?.TrackingNo || 'ML-8839014881'}
+                    <div className="flex items-center justify-center h-14 overflow-hidden">
+                      <BarcodeRenderer
+                        barcodeType={primaryBarcodeElem?.barcodeType || 'code128'}
+                        data={previewBarcodeValue}
+                        showText={primaryBarcodeElem?.showText ?? true}
+                        zoom={0.8}
+                      />
                     </div>
                   </div>
+
                   <div className="text-[8px] font-mono flex justify-between border-t border-slate-300 pt-1 text-slate-700">
                     <span>QTY: {quantity} PCS</span>
                     <span>{new Date().toLocaleDateString()}</span>
@@ -255,24 +427,119 @@ export const PrintStationTab: React.FC = () => {
                 </div>
               </div>
 
+              {/* Status Alert Banners */}
               {printSuccessMsg && (
                 <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-300 flex items-center space-x-2 animate-in fade-in">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>{printSuccessMsg}</span>
                 </div>
               )}
+              {printErrorMsg && (
+                <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-xs text-red-300 flex items-center space-x-2 animate-in fade-in">
+                  <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                  <span>{printErrorMsg}</span>
+                </div>
+              )}
             </div>
 
-            {/* BIG TOUCH PRINT BUTTON */}
-            <button
-              onClick={handleQuickPrint}
-              disabled={isPrinting}
-              className="w-full py-5 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 active:scale-[0.98] text-white rounded-2xl font-bold text-lg shadow-xl shadow-emerald-950 flex items-center justify-center space-x-3 transition-all disabled:opacity-50"
-            >
-              <Printer className="w-6 h-6" />
-              <span>{isPrinting ? 'PRINTING JOB...' : `PRINT ${quantity} LABEL(S) NOW`}</span>
-            </button>
+            {/* ACTION PRINT BUTTONS */}
+            <div className="space-y-2">
+              <button
+                onClick={() => executePrint(previewRowIndex, false)}
+                disabled={isPrinting}
+                className="w-full py-4 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 active:scale-[0.98] text-white rounded-2xl font-bold text-base shadow-xl shadow-emerald-950 flex items-center justify-center space-x-2 transition-all disabled:opacity-50"
+              >
+                <Printer className="w-5 h-5" />
+                <span>{isPrinting ? 'PRINTING JOB...' : `PRINT ${quantity} LABEL(S)`}</span>
+              </button>
+
+              {activeDataset && activeDataset.rows.length > 1 && (
+                <button
+                  onClick={() => executePrint(previewRowIndex, true)}
+                  disabled={isPrinting}
+                  className="w-full py-3 bg-[#27272A] hover:bg-[#3F3F46] active:scale-[0.98] text-[#E4E4E7] rounded-xl font-semibold text-xs border border-[#3F3F46] flex items-center justify-center space-x-2 transition-all disabled:opacity-50"
+                >
+                  <Zap className="w-4 h-4 text-amber-400" />
+                  <span>PRINT & ADVANCE TO NEXT RECORD</span>
+                  <ArrowRight className="w-4 h-4 text-[#71717A]" />
+                </button>
+              )}
+            </div>
           </div>
+        </div>
+
+        {/* Audit Log / Recent Print History Table */}
+        <div className="bg-[#18181B] border border-[#27272A] rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between border-b border-[#27272A] pb-2.5">
+            <div className="flex items-center space-x-2">
+              <History className="w-4 h-4 text-emerald-400" />
+              <span className="text-xs font-bold text-white uppercase tracking-wider">
+                Print History & Audit Log
+              </span>
+            </div>
+            {logs.length > 0 && (
+              <button
+                onClick={clearLogs}
+                className="flex items-center space-x-1 text-[11px] text-[#71717A] hover:text-red-400 transition-colors"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Clear History</span>
+              </button>
+            )}
+          </div>
+
+          {logs.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left font-mono text-[11px]">
+                <thead>
+                  <tr className="border-b border-[#27272A] text-[#71717A]">
+                    <th className="py-2 pr-4 font-normal">Timestamp</th>
+                    <th className="py-2 pr-4 font-normal">Template</th>
+                    <th className="py-2 pr-4 font-normal">Record</th>
+                    <th className="py-2 pr-4 font-normal">Target</th>
+                    <th className="py-2 pr-4 font-normal">Qty</th>
+                    <th className="py-2 pr-4 font-normal">Channel</th>
+                    <th className="py-2 font-normal">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#27272A]/50">
+                  {logs.slice(0, 8).map((log) => (
+                    <tr key={log.id} className="hover:bg-[#141416] transition-colors">
+                      <td className="py-2 pr-4 text-[#A1A1AA]">
+                        {new Date(log.timestamp).toLocaleTimeString()}
+                      </td>
+                      <td className="py-2 pr-4 text-white font-medium truncate max-w-[120px]">
+                        {log.templateName}
+                      </td>
+                      <td className="py-2 pr-4 text-[#71717A] truncate max-w-[160px]">
+                        {log.recordSnippet || '-'}
+                      </td>
+                      <td className="py-2 pr-4 text-[#A1A1AA]">{log.printerTarget}</td>
+                      <td className="py-2 pr-4 text-white font-bold">{log.quantity}</td>
+                      <td className="py-2 pr-4 text-[#71717A] text-[10px]">{log.channel}</td>
+                      <td className="py-2">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            log.status === 'SUCCESS'
+                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                              : log.status === 'SIMULATED'
+                              ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                              : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                          }`}
+                        >
+                          {log.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="text-center py-6 text-xs text-[#71717A]">
+              No print jobs logged yet today. Dispatched jobs will appear here in real time.
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -45,6 +45,7 @@ export interface BaseElement {
   height: number; // in mm
   rotation: number; // 0, 90, 180, 270 degrees
   locked?: boolean;
+  hidden?: boolean;
   zIndex: number;
   variableBinding?: VariableBinding;
 }

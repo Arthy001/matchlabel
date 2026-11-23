@@ -6,6 +6,7 @@ import { useDataStore } from '@/store/data-store';
 import { DataInterpolator } from '@/lib/data-interpolator';
 import { CanvasElement, TextElement, BarcodeElement, ShapeElement, ImageElement } from '@/types/label';
 import { BarcodeRenderer } from './BarcodeRenderer';
+import { Lock } from 'lucide-react';
 
 const SCREEN_PIXELS_PER_MM = 3.7795; // 96 DPI standard scale
 
@@ -83,7 +84,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
       }
 
       const selectedElem = template.elements.find((el) => el.id === selectedElementId);
-      if (!selectedElem) return;
+      if (!selectedElem || selectedElem.locked) return;
 
       const step = e.shiftKey ? 1.0 : 0.1;
 
@@ -113,6 +114,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
   const handleElementMouseDown = (e: React.MouseEvent, elem: CanvasElement) => {
     e.stopPropagation();
     setSelectedElementId(elem.id);
+    if (elem.locked) return;
     setDraggingId(elem.id);
     setDragStart({
       x: e.clientX,
@@ -125,6 +127,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
   // Handle Resize Start
   const handleResizeHandleMouseDown = (e: React.MouseEvent, handle: string, elem: CanvasElement) => {
     e.stopPropagation();
+    if (elem.locked) return;
     setResizingHandle(handle);
     setResizeStart({
       x: e.clientX,
@@ -340,6 +343,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
 
               {/* Render Canvas Elements */}
               {template.elements.map((elem) => {
+                if (elem.hidden) return null;
                 const isSelected = elem.id === selectedElementId;
                 const elemXPx = elem.x * SCREEN_PIXELS_PER_MM * zoom;
                 const elemYPx = elem.y * SCREEN_PIXELS_PER_MM * zoom;
@@ -350,9 +354,13 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
                   <div
                     key={elem.id}
                     onMouseDown={(e) => handleElementMouseDown(e, elem)}
-                    className={`absolute cursor-move transition-shadow ${
+                    className={`absolute transition-shadow ${
+                      elem.locked ? 'cursor-default' : 'cursor-move'
+                    } ${
                       isSelected
-                        ? 'ring-1.5 ring-emerald-500 ring-offset-0 z-30'
+                        ? elem.locked
+                          ? 'ring-1.5 ring-amber-500/80 ring-offset-0 z-30'
+                          : 'ring-1.5 ring-emerald-500 ring-offset-0 z-30'
                         : 'hover:ring-1 hover:ring-emerald-400/60'
                     }`}
                     style={{
@@ -364,6 +372,12 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
                       zIndex: elem.zIndex,
                     }}
                   >
+                    {/* Locked Indicator Badge */}
+                    {elem.locked && isSelected && (
+                      <div className="absolute -top-2.5 -right-2.5 bg-amber-600 text-white rounded-full p-0.5 shadow z-50 pointer-events-none">
+                        <Lock className="w-2.5 h-2.5" />
+                      </div>
+                    )}
                     {/* 1. Text Element Rendering */}
                     {elem.type === 'text' && (
                       <div
@@ -458,7 +472,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ onCursorMove }) => {
                     )}
 
                     {/* 8-Point Transform Handles (CAD / Desktop Precision Box) */}
-                    {isSelected && (
+                    {isSelected && !elem.locked && (
                       <>
                         {/* 4 Corners */}
                         <div
