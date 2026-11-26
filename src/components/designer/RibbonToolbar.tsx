@@ -29,11 +29,15 @@ import {
   Redo2,
   Flame,
   Cloud,
+  HelpCircle,
+  BookOpen,
 } from 'lucide-react';
+import Link from 'next/link';
 import { ZplPreviewModal } from './ZplPreviewModal';
 import { GS1WizardModal } from './GS1WizardModal';
 import { PrintheadCalibrateModal } from './PrintheadCalibrateModal';
 import { CloudTemplateHubModal } from '@/components/cloud/CloudTemplateHubModal';
+import { QuickGuideModal } from './QuickGuideModal';
 
 export const RibbonToolbar: React.FC = () => {
   const {
@@ -57,6 +61,7 @@ export const RibbonToolbar: React.FC = () => {
   const [isGs1ModalOpen, setIsGs1ModalOpen] = useState(false);
   const [isCalibrateModalOpen, setIsCalibrateModalOpen] = useState(false);
   const [isCloudHubModalOpen, setIsCloudHubModalOpen] = useState(false);
+  const [isQuickGuideOpen, setIsQuickGuideOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const selectedElem = template.elements.find((el) => el.id === selectedElementId);
@@ -380,8 +385,27 @@ export const RibbonToolbar: React.FC = () => {
           )}
         </div>
 
-        {/* Right Section: Cloud Hub, GS1 Wizard & Print Trigger */}
+        {/* Right Section: Help, Cloud Hub, GS1 Wizard & Print Trigger */}
         <div className="flex items-center space-x-2 border-l border-[#27272A] pl-2 ml-2">
+          <button
+            onClick={() => setIsQuickGuideOpen(true)}
+            title="Quick Start Guide"
+            className="flex items-center space-x-1 px-2 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded text-[11px] font-medium transition-colors"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+            <span>Guide</span>
+          </button>
+
+          <Link
+            href="/help"
+            target="_blank"
+            title="Full Documentation & PDF Manual"
+            className="flex items-center space-x-1 px-2 py-1 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded text-[11px] font-medium transition-colors"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Docs</span>
+          </Link>
+
           <button
             onClick={() => setIsCloudHubModalOpen(true)}
             title="Neon Cloud Template Hub (Sync & Share)"
@@ -431,6 +455,7 @@ export const RibbonToolbar: React.FC = () => {
       <GS1WizardModal isOpen={isGs1ModalOpen} onClose={() => setIsGs1ModalOpen(false)} />
       <PrintheadCalibrateModal isOpen={isCalibrateModalOpen} onClose={() => setIsCalibrateModalOpen(false)} />
       <CloudTemplateHubModal isOpen={isCloudHubModalOpen} onClose={() => setIsCloudHubModalOpen(false)} />
+      <QuickGuideModal isOpen={isQuickGuideOpen} onClose={() => setIsQuickGuideOpen(false)} />
     </>
   );
 };
