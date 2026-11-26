@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  DESIGNER
+  OPERATOR
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  INDUSTRIAL
+  ENTERPRISE
+}
+
+model Organization {
+  id              String           @id @default(uuid())
+  name            String
+  plan            PlanTier         @default(FREE)
+  stripeCustomerId String?         @unique
+  stripeSubId     String?          @unique
+  licenseKey      String?          @unique
+  maxPrinters     Int              @default(1)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  users           User[]
+  templates       LabelTemplate[]
+  printAuditLogs  PrintAuditLog[]
+
+  @@map("organizations")
+}
+
+model User {
+  id              String        @id @default(uuid())
+  email           String        @unique
+  name            String?
+  passwordHash    String?
+  role            UserRole      @default(OPERATOR)
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  templatesCreated LabelTemplate[]
+
+  @@map("users")
+}
+
+model LabelTemplate {
+  id              String        @id @default(uuid())
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById     String?
+  createdBy       User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  name            String
+  description     String?
+  width           Float         // in mm
+  height          Float         // in mm
+  dpi             Int           @default(203)
+  gap             Float         @default(3.0)
+  elementsJson    Json          // CanvasElement[]
+  rfidConfigJson  Json?         // RfidConfig
+  version         Int           @default(1)
+  isArchived      Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([organizationId])
+  @@map("label_templates")
+}
+
+model PrintAuditLog {
+  id              String        @id @default(uuid())
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  templateName    String
+  printerTarget   String
+  channel         String        // NETWORK, USB_SPOOLER, SIMULATED
+  quantity        Int
+  status          String        // SUCCESS, FAILED, SIMULATED
+  recordSnippet   String?
+  message         String?
+  zplBytes        Int           @default(0)
+  dispatchedAt    DateTime      @default(now())
+
+  @@index([organizationId, dispatchedAt])
+  @@map("print_audit_logs")
+}

@@ -28,10 +28,12 @@ import {
   Undo2,
   Redo2,
   Flame,
+  Cloud,
 } from 'lucide-react';
 import { ZplPreviewModal } from './ZplPreviewModal';
 import { GS1WizardModal } from './GS1WizardModal';
 import { PrintheadCalibrateModal } from './PrintheadCalibrateModal';
+import { CloudTemplateHubModal } from '@/components/cloud/CloudTemplateHubModal';
 
 export const RibbonToolbar: React.FC = () => {
   const {
@@ -54,6 +56,7 @@ export const RibbonToolbar: React.FC = () => {
   const [isZplModalOpen, setIsZplModalOpen] = useState(false);
   const [isGs1ModalOpen, setIsGs1ModalOpen] = useState(false);
   const [isCalibrateModalOpen, setIsCalibrateModalOpen] = useState(false);
+  const [isCloudHubModalOpen, setIsCloudHubModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const selectedElem = template.elements.find((el) => el.id === selectedElementId);
@@ -377,8 +380,17 @@ export const RibbonToolbar: React.FC = () => {
           )}
         </div>
 
-        {/* Right Section: GS1 Wizard & Print Trigger */}
+        {/* Right Section: Cloud Hub, GS1 Wizard & Print Trigger */}
         <div className="flex items-center space-x-2 border-l border-[#27272A] pl-2 ml-2">
+          <button
+            onClick={() => setIsCloudHubModalOpen(true)}
+            title="Neon Cloud Template Hub (Sync & Share)"
+            className="flex items-center space-x-1 px-2.5 py-1 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded text-[11px] font-medium transition-colors"
+          >
+            <Cloud className="w-3.5 h-3.5" />
+            <span>Cloud Hub</span>
+          </button>
+
           <button
             onClick={() => setIsGs1ModalOpen(true)}
             title="GS1-128 Application Identifier Wizard"
@@ -418,6 +430,7 @@ export const RibbonToolbar: React.FC = () => {
       <ZplPreviewModal isOpen={isZplModalOpen} onClose={() => setIsZplModalOpen(false)} />
       <GS1WizardModal isOpen={isGs1ModalOpen} onClose={() => setIsGs1ModalOpen(false)} />
       <PrintheadCalibrateModal isOpen={isCalibrateModalOpen} onClose={() => setIsCalibrateModalOpen(false)} />
+      <CloudTemplateHubModal isOpen={isCloudHubModalOpen} onClose={() => setIsCloudHubModalOpen(false)} />
     </>
   );
 };

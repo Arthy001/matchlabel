@@ -9,16 +9,21 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
+    "@prisma/adapter-neon": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "bwip-js": "^4.11.4",
     "clsx": "^2.1.1",
     "konva": "^10.3.1",
     "lucide-react": "^1.34.0",
     "next": "16.3.2",
     "papaparse": "^5.7.0",
+    "prisma": "^7.10.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-konva": "^19.2.5",
     "tailwind-merge": "^3.6.0",
+    "ws": "^8.23.0",
     "xlsx": "^0.18.5",
     "zustand": "^5.0.15"
   },
@@ -28,9 +33,11 @@
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "eslint": "^9",
     "eslint-config-next": "16.3.2",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.167.0"
   }
 }
